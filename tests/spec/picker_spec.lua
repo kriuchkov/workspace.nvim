@@ -35,6 +35,88 @@ describe('picker selection', function()
   end)
 end)
 
+describe('picker ranking', function()
+  after_each(function() picker._close() end)
+
+  local NAMES = { 'orbit', 'vega', 'lyra', 'nova', 'nebula', 'aurora' }
+  local KINDS = { 'model', 'handler', 'mode', 'demo', 'main', 'módulo' }
+  local function corpus(n)
+    local out = {}
+    for i = 1, n do
+      out[i] = { text = ('%s/pkg%03d/%s_%d.lua'):format(NAMES[i % #NAMES + 1], i % 97, KINDS[i % #KINDS + 1], i) }
+    end
+    return out
+  end
+
+  local function type_query(p, q)
+    vim.api.nvim_buf_set_lines(p.prompt_buf, 0, 1, false, { q })
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = p.prompt_buf })
+  end
+
+  -- What one matchfuzzypos() over the whole list gives: the reference order.
+  local function expect_same(p, list, q)
+    local ref = vim.fn.matchfuzzypos(list, q, { key = 'text' })
+    assert.equals(#ref[1], p.total, 'match count for ' .. q)
+    assert.equals(math.min(#ref[1], 500), #p.matches, 'rows for ' .. q)
+    for k = 1, #p.matches do
+      assert.equals(ref[1][k].text, p.matches[k].text, ('row %d for %s'):format(k, q))
+      assert.same(ref[2][k], p.matches[k].pos, ('positions of row %d for %s'):format(k, q))
+    end
+  end
+
+  it('orders a small list exactly like matchfuzzypos', function()
+    local list = corpus(900)
+    picker.open { title = 'T', items = list }
+    local p = picker._picker()
+    for _, q in ipairs { 'm', 'mod', 'hand', 'orbmod', 'mó', 'zzzz' } do
+      type_query(p, q)
+      expect_same(p, list, q)
+    end
+  end)
+
+  it('orders a big list exactly like matchfuzzypos (ranked in chunks)', function()
+    local list = corpus(12345)
+    picker.open { title = 'T', items = list }
+    local p = picker._picker()
+    for _, q in ipairs { 'm', 'mod', 'mode1', 'vegahand', 'zzzz' } do
+      p.total = nil
+      type_query(p, q)
+      vim.wait(2000, function() return p.total ~= nil end)
+      expect_same(p, list, q)
+    end
+  end)
+
+  it('drops a chunked ranking that a newer query overtakes', function()
+    local list = corpus(12345)
+    picker.open { title = 'T', items = list }
+    local p = picker._picker()
+    type_query(p, 'mod')
+    vim.wait(70)                      -- past the debounce: ranking of "mod" is under way
+    type_query(p, 'aurora9')
+    p.total = nil
+    vim.wait(2000, function() return p.total ~= nil end)
+    vim.wait(50)
+    expect_same(p, list, 'aurora9')
+  end)
+
+  it('highlights only the rows that have been in view', function()
+    picker.open { title = 'T', items = corpus(900) }
+    local p = picker._picker()
+    type_query(p, 'm')
+    local ns = vim.api.nvim_get_namespaces().cs_picker
+    local function highlighted_rows()
+      local rows = {}
+      for _, m in ipairs(vim.api.nvim_buf_get_extmarks(p.list_buf, ns, 0, -1, {})) do rows[m[2]] = true end
+      return vim.tbl_count(rows)
+    end
+    local height = vim.api.nvim_win_get_height(p.list_win)
+    assert.equals(500, vim.api.nvim_buf_line_count(p.list_buf))
+    assert.is_true(highlighted_rows() <= height + 1)
+    picker._move(-1)                   -- wrap to the last row: everything above came into view
+    assert.equals(500, highlighted_rows())
+  end)
+end)
+
 describe('picker dynamic source', function()
   after_each(function() picker._close() end)
 

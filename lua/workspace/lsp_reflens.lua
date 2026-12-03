@@ -127,29 +127,137 @@ local function decl_kind()
   return kind
 end
 
--- Go methods of a type: scan the package dir (.go files) for `func (r *Type) M(`.
--- Cached per dir+name; cleared on BufWritePost.
-local _methods_cache = {}
-local function go_methods(name, dir)
-  local key = dir .. '\0' .. name
-  if _methods_cache[key] then return _methods_cache[key] end
-  local list = {}
-  for _, file in ipairs(vim.fn.globpath(dir, '*.go', false, true)) do
-    local ok, lines = pcall(vim.fn.readfile, file)
-    if ok then
-      for i, line in ipairs(lines) do
-        local recv, method = line:match '^func%s*(%b())%s*([%w_]+)'
-        -- Drop type parameters first: `(s *Stack[T])` is still a method of Stack.
-        if recv and method and recv:gsub('%b[]', ''):match('%*?([%w_]+)%s*%)$') == name then
-          list[#list + 1] = { filename = file, lnum = i, col = 1, text = vim.trim(line) }
-        end
+-- Go methods of a type: `func (r *Type) M(` lines anywhere in the package dir.
+-- The package is indexed per directory and each file is re-read only when its
+-- mtime/size changes (one stat per file), so holding the cursor on a type costs
+-- a few stats instead of reading every .go file again after every save.
+local uv = vim.uv
+local _go_index = {}   -- dir -> { dkey, files (glob order), parsed[path] = { key, methods }, by_name }
+
+local function stat_key(path)
+  local st = uv.fs_stat(path)
+  return st and (st.mtime.sec .. '.' .. st.mtime.nsec .. '.' .. st.size) or nil
+end
+
+-- Every method declaration in a file's text: { recv = type name, lnum, text }.
+local function parse_go(data)
+  local methods, lnum = {}, 0
+  for line in (data .. '\n'):gmatch '([^\n]*)\n' do
+    lnum = lnum + 1
+    local recv, method = line:match '^func%s*(%b())%s*([%w_]+)'
+    if recv and method then
+      -- Drop type parameters first: `(s *Stack[T])` is still a method of Stack.
+      local owner = recv:gsub('%b[]', ''):match('%*?([%w_]+)%s*%)$')
+      if owner then methods[#methods + 1] = { recv = owner, lnum = lnum, text = vim.trim(line) } end
+    end
+  end
+  return methods
+end
+
+-- The directory's index plus the files that must be (re)read: { path, key }.
+local function go_scan(dir)
+  local idx, dkey = _go_index[dir], stat_key(dir)
+  if not idx or idx.dkey ~= dkey then
+    -- Entries were added or removed (or first visit): list the package again.
+    idx = { dkey = dkey, files = vim.fn.globpath(dir, '*.go', false, true),
+            parsed = idx and idx.parsed or {}, by_name = {} }
+    _go_index[dir] = idx
+  end
+  local stale = {}
+  for _, file in ipairs(idx.files) do
+    local key, p = stat_key(file), idx.parsed[file]
+    if not p or p.key ~= key then stale[#stale + 1] = { file, key } end
+  end
+  return idx, stale
+end
+
+local function go_store(idx, file, key, data)
+  idx.parsed[file] = { key = key, methods = data and parse_go(data) or {} }
+  idx.by_name = {}
+end
+
+local function go_collect(idx, name)
+  local list = idx.by_name[name]
+  if list then return list end
+  list = {}
+  for _, file in ipairs(idx.files) do
+    local p = idx.parsed[file]
+    for _, m in ipairs(p and p.methods or {}) do
+      if m.recv == name then
+        list[#list + 1] = { filename = file, lnum = m.lnum, col = 1, text = m.text }
       end
     end
   end
-  _methods_cache[key] = list
+  idx.by_name[name] = list
   return list
 end
-M._clear_methods_cache = function() _methods_cache = {} end
+
+local function read_sync(path)
+  local f = io.open(path, 'rb')
+  if not f then return nil end
+  local data = f:read '*a'
+  f:close()
+  return data
+end
+
+local function read_async(path, cb)
+  uv.fs_open(path, 'r', 438, function(err, fd)
+    if err or not fd then return cb(nil) end
+    uv.fs_fstat(fd, function(_, st)
+      if not st then uv.fs_close(fd, function() end); return cb(nil) end
+      uv.fs_read(fd, st.size, 0, function(_, data)
+        uv.fs_close(fd, function() end)
+        cb(data)
+      end)
+    end)
+  end)
+end
+
+-- Synchronous lookup (explicit actions such as the methods picker).
+local function go_methods(name, dir)
+  local idx, stale = go_scan(dir)
+  for _, s in ipairs(stale) do go_store(idx, s[1], s[2], read_sync(s[1])) end
+  return go_collect(idx, name)
+end
+
+-- Passive lookup (CursorHold): a package that has not been indexed yet is read
+-- off the main loop, a few files at a time, and `cb` runs once it is complete.
+local ASYNC_OVER, IN_FLIGHT = 4, 8
+local function go_methods_async(name, dir, cb)
+  local idx, stale = go_scan(dir)
+  if idx.waiting then            -- a scan of this directory is already running
+    idx.waiting[#idx.waiting + 1] = function() cb(go_collect(idx, name)) end
+    return
+  end
+  if #stale <= ASYNC_OVER then
+    for _, s in ipairs(stale) do go_store(idx, s[1], s[2], read_sync(s[1])) end
+    return cb(go_collect(idx, name))
+  end
+  idx.waiting = { function() cb(go_collect(idx, name)) end }
+  local next_i, left = 1, #stale
+  local function pump()
+    local s = stale[next_i]
+    if not s then return end
+    next_i = next_i + 1
+    read_async(s[1], function(data)
+      go_store(idx, s[1], s[2], data)
+      left = left - 1
+      if left == 0 then
+        vim.schedule(function()
+          local waiting = idx.waiting
+          idx.waiting = nil
+          -- _go_index[dir] ~= idx: the cache was cleared meanwhile; still answer.
+          for _, f in ipairs(waiting or {}) do f() end
+        end)
+      else
+        pump()
+      end
+    end)
+  end
+  for _ = 1, math.min(IN_FLIGHT, #stale) do pump() end
+end
+
+M._clear_methods_cache = function() _go_index = {} end
 
 -- Rust/TS methods live inside the type body (impl block / class body) — find them
 -- via treesitter in the current buffer.
@@ -217,14 +325,31 @@ local function methods_for(name, bufnr)
   return ts_methods(name, bufnr, ft)
 end
 
+-- Same answer through a callback; only the Go package scan is ever deferred.
+local function methods_for_async(name, bufnr, cb)
+  local ft = vim.bo[bufnr].filetype
+  if ft == 'go' then
+    return go_methods_async(name, vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ':h'), cb)
+  end
+  cb(ts_methods(name, bufnr, ft))
+end
+
 -- Declaration kinds that can own methods.
 local METHOD_KINDS = { struct = true, class = true, enum = true, trait = true, interface = true }
+
+local pending   -- { client, id } of the references request still in flight
 
 -- force=true bypasses the auto/size gates (on-demand via <leader>lu).
 local function do_show(force)
   local bufnr = vim.api.nvim_get_current_buf()
   local clients = vim.lsp.get_clients { bufnr = bufnr, method = 'textDocument/references' }
   if vim.tbl_isempty(clients) then return end
+  -- A new evaluation supersedes the previous one: its answer would be thrown
+  -- away anyway, so tell the server to stop computing it.
+  if pending then
+    pcall(pending.client.cancel_request, pending.client, pending.id)
+    pending = nil
+  end
   -- Size gate: huge files make `references` expensive — skip the passive lens.
   if not force and vim.api.nvim_buf_line_count(bufnr) > M.config.max_lines then
     clear(bufnr)
@@ -235,21 +360,25 @@ local function do_show(force)
     clear(bufnr)
     return
   end
-  -- For a type that can own methods, also count them (Go: package scan, cached;
-  -- Rust/TS: treesitter in the current buffer).
-  local methods
-  if METHOD_KINDS[kind] then
-    methods = #methods_for(vim.fn.expand '<cword>', bufnr)
-  end
-
   local lnum = vim.api.nvim_win_get_cursor(0)[1]
   local params = vim.lsp.util.make_position_params(0, clients[1].offset_encoding)
   params.context = { includeDeclaration = false }
 
-  -- One client only (the one the params were encoded for): buf_request would ask
-  -- every server and let whichever answers last overwrite the count.
-  clients[1]:request('textDocument/references', params, function(err, result)
-    if err or not result then return end
+  -- The lens needs two answers that arrive independently: the references and,
+  -- for a type that can own methods, their count (Go: package index;
+  -- Rust/TS: treesitter in the current buffer). It is drawn once both are in.
+  local result, methods
+  local want_methods = METHOD_KINDS[kind] or false
+  local draw
+  if want_methods then
+    methods_for_async(vim.fn.expand '<cword>', bufnr, function(list)
+      methods, want_methods = #list, false
+      if draw then draw() end
+    end)
+  end
+
+  draw = function()
+    if not result or want_methods then return end
     -- Курсор мог уйти, пока ждали ответ — рисуем только если всё ещё на той же строке.
     if vim.api.nvim_get_current_buf() ~= bufnr then return end
     if vim.api.nvim_win_get_cursor(0)[1] ~= lnum then return end
@@ -267,7 +396,19 @@ local function do_show(force)
       virt_lines_above = true,
       virt_lines = { { { indent .. '┊ ' .. label, 'CsRefLens' } } },
     })
+  end
+
+  -- One client only (the one the params were encoded for): buf_request would ask
+  -- every server and let whichever answers last overwrite the count.
+  local client = clients[1]
+  local ok, id
+  ok, id = client:request('textDocument/references', params, function(err, res)
+    if pending and pending.id == id then pending = nil end
+    if err or not res then return end
+    result = res
+    draw()
   end, bufnr)
+  if ok and id then pending = { client = client, id = id } end
 end
 
 local function auto_show()
@@ -333,6 +474,7 @@ end
 M._decl_kind    = decl_kind     -- test seam
 M._go_methods   = go_methods    -- test seam
 M._methods_for  = methods_for   -- test seam
+M._go_methods_async = go_methods_async   -- test seam
 
 function M.setup()
   reflens_hl()
@@ -345,8 +487,15 @@ function M.setup()
     callback = function() clear(vim.api.nvim_get_current_buf()) end,
   })
 
+  -- A saved file is re-read on the next lookup even if its mtime did not move;
+  -- every other directory keeps its index.
   vim.api.nvim_create_autocmd('BufWritePost', {
-    group = grp, callback = M._clear_methods_cache,
+    group = grp,
+    callback = function(a)
+      local file = vim.fn.fnamemodify(a.match, ':p')
+      local idx = _go_index[vim.fn.fnamemodify(file, ':h')]
+      if idx and idx.parsed[file] then idx.parsed[file] = nil; idx.by_name = {} end
+    end,
   })
 
   vim.keymap.set('n', '<leader>lu', M.refresh,
