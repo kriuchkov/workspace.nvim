@@ -1,9 +1,10 @@
 local map = vim.keymap.set
+local lazy = require 'workspace.plugins.lazy'
 
 -- One failed clone (offline first run, a moved repo) must not abort the rest of
 -- startup: vim.pack.add raises for the whole call.
-local function pack_add(specs)
-  local ok, err = pcall(vim.pack.add, specs)
+local function pack_add(specs, opts)
+  local ok, err = pcall(vim.pack.add, specs, opts)
   if not ok then
     vim.notify('workspace: plugin install failed\n' .. tostring(err), vim.log.levels.WARN)
   end
@@ -11,9 +12,19 @@ end
 
 -- ── gitsigns ──────────────────────────────────────────────────────────────────
 -- Inline hunks, blame, stage/reset without leaving the buffer.
+-- Signs and the branch name only appear once git has answered, so nothing on the
+-- first screen depends on gitsigns: it is set up right after startup and then
+-- attaches to the buffers that are already open. It stays off 'runtimepath'
+-- until then because its plugin/ file would set it up (with defaults) on load.
 
-pack_add { 'https://github.com/lewis6991/gitsigns.nvim' }
-if pcall(require, 'gitsigns') then
+pack_add({ 'https://github.com/lewis6991/gitsigns.nvim' }, { load = function() end })
+
+local gitsigns_loaded = false
+local function load_gitsigns()
+  if gitsigns_loaded then return end
+  gitsigns_loaded = true
+  lazy.packadd({ 'gitsigns.nvim' }, true)
+  if not lazy.has 'lua/gitsigns.lua' then return end
   require('gitsigns').setup {
     signs = {
       add          = { text = '▎' },
@@ -72,6 +83,10 @@ if pcall(require, 'gitsigns') then
     end,
   }
 end
+
+lazy.on_module({ 'gitsigns' }, load_gitsigns)
+lazy.stub_commands({ 'Gitsigns' }, load_gitsigns)
+lazy.after_startup(load_gitsigns)
 
 -- ── diff / history ──────────────────────────────────────────────────────────────
 -- Native, workspace-integrated diff & log viewer (replaces diffview.nvim). Renders

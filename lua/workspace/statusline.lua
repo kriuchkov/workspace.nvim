@@ -68,12 +68,14 @@ function M.render()
     end
   end
 
-  -- DAP status (shown when debugging)
-  local ok_dap, dap = pcall(require, 'dap')
-  if ok_dap then
+  -- DAP status (shown when debugging). package.loaded, not require: rendering
+  -- must never be what loads the debugger — until it is loaded there is no
+  -- session to show anyway.
+  local dap = package.loaded['dap']
+  if type(dap) == 'table' then
     local session = dap.session()
     if session then
-      local status = require('dap').status()
+      local status = dap.status()
       hl(t, 'CSDebug', '  ' .. (status ~= '' and status or 'Debugging') .. '  ')
     end
   end
@@ -97,9 +99,9 @@ function M.render()
     end
   end
 
-  -- neotest status (running/failed count)
-  local ok_nt, nt = pcall(require, 'neotest')
-  if ok_nt then
+  -- neotest status (running/failed count); likewise only once it is loaded.
+  local nt = package.loaded['neotest']
+  if type(nt) == 'table' then
     local ok_state, state = pcall(function() return nt.state() end)
     if ok_state and state then
       local running = 0
