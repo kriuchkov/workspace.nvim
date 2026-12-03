@@ -3,10 +3,6 @@ local util = require 'workspace.claude.util'
 local run  = util.run
 local M    = {}
 
-local function strip_fences(s)
-  return (s:gsub('^```%w*\n', ''):gsub('\n```$', ''):gsub('^```\n', ''))
-end
-
 -- Fix LSP diagnostics at cursor (falls back to all diagnostics in the buffer).
 function M.fix()
   local bufnr  = vim.api.nvim_get_current_buf()
@@ -34,10 +30,12 @@ function M.fix()
   -- Context: ±15 lines around affected range
   local ctx_s = math.max(0, min_lnum - 15)
   local ctx_e = math.min(#lines, max_lnum + 16)
-  local ctx   = {}
+  local ctx, orig = {}, {}
   for i = ctx_s + 1, ctx_e do
     ctx[#ctx + 1] = ('%4d  %s'):format(i, lines[i])
+    orig[#orig + 1] = lines[i]
   end
+  local anchor = util.anchor(bufnr, ctx_s, ctx_e)
 
   run(table.concat({
     'Fix the ' .. ft .. ' errors in `' .. fname .. '`.',
@@ -47,28 +45,24 @@ function M.fix()
     'Return ONLY the corrected code for the shown range.',
     'No explanations, no markdown fences, preserve indentation exactly.',
   }, '\n'), 'fixing…', function(result)
-    local fixed = vim.split(strip_fences(result), '\n', { plain = true })
+    local fixed = vim.split(util.strip_fences(result), '\n', { plain = true })
 
-    local orig = {}
-    for i = ctx_s + 1, ctx_e do orig[#orig + 1] = '- ' .. lines[i] end
-    local new = {}
-    for _, l in ipairs(fixed) do new[#new + 1] = '+ ' .. l end
-    local preview = { '--- original', '+++ fixed', '' }
-    vim.list_extend(preview, orig)
-    vim.list_extend(preview, new)
-
-    util.preview_float(preview, ' Claude Fix ', function()
-      vim.api.nvim_buf_set_lines(bufnr, ctx_s, ctx_e, false, fixed)
-      vim.notify('workspace: fix applied', vim.log.levels.INFO)
-    end)
+    util.diff_preview(orig, fixed, ' Claude Fix ', function()
+      if util.apply_range(bufnr, anchor, orig, fixed) then
+        vim.notify('workspace: fix applied', vim.log.levels.INFO)
+      end
+    end, { on_cancel = function() util.release(bufnr, anchor) end })
   end)
 end
 
 local EXPLAIN_MODEL = 'claude-sonnet-4-6'
 
--- Gather LSP hover text for the current cursor position (non-blocking, 800ms timeout).
+-- Gather LSP hover text for the current cursor position (800ms timeout).
 local function lsp_hover_text(bufnr)
-  local ok, params = pcall(vim.lsp.util.make_position_params)
+  -- Without a hover-capable client the sync request just sits out its timeout.
+  local client = vim.lsp.get_clients({ bufnr = bufnr, method = 'textDocument/hover' })[1]
+  if not client then return nil end
+  local ok, params = pcall(vim.lsp.util.make_position_params, 0, client.offset_encoding)
   if not ok then return nil end
   local results = vim.lsp.buf_request_sync(bufnr, 'textDocument/hover', params, 800)
   if not results then return nil end
@@ -107,7 +101,7 @@ local function explain(is_visual)
   local ft    = vim.bo[bufnr].filetype
   local lines
   if is_visual then
-    local s, e = vim.fn.line "'<", vim.fn.line "'>"
+    local s, e = util.visual_range()
     lines = vim.api.nvim_buf_get_lines(bufnr, s - 1, e, false)
   else
     local row   = vim.api.nvim_win_get_cursor(0)[1]

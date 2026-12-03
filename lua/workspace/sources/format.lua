@@ -13,6 +13,18 @@ local ICONS = {
   TypeParameter = '',
 }
 
+-- Kinds without a literal above reuse the SymbolKind glyphs from workspace.navic
+-- (the single source for those); Snippet has no SymbolKind, so it gets its own.
+local FROM_SYMBOL = {
+  Constructor = 9, Interface = 11, Module = 2, Enum = 10,
+  EnumMember = 22, Event = 24, TypeParameter = 26,
+}
+do
+  local navic = require 'workspace.navic'
+  for name, kind in pairs(FROM_SYMBOL) do ICONS[name] = vim.trim(navic.kind_icon(kind)) end
+  ICONS.Snippet = vim.fn.nr2char(0xf0c4)
+end
+
 local function abbrev(str, max, ellipsis)
   if vim.fn.strchars(str) > max then
     return vim.fn.strcharpart(str, 0, max) .. ellipsis
@@ -41,9 +53,7 @@ function M.cmp_format(opts)
     end
 
     if item.abbr then item.abbr = abbrev(item.abbr, maxwidth, ellipsis) end
-    if item.menu and #item.menu > 20 then
-      item.menu = item.menu:sub(1, 20) .. ellipsis
-    end
+    if item.menu then item.menu = abbrev(item.menu, 20, ellipsis) end
 
     return item
   end

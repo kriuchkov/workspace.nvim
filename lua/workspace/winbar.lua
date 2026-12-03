@@ -4,7 +4,11 @@ local M = {}
 local api = vim.api
 
 function M.render()
-  local buf  = api.nvim_get_current_buf()
+  -- A `%!` expression is evaluated in the *focused* window's context, not the
+  -- one being drawn; g:statusline_winid names the window this bar belongs to.
+  local win = vim.g.statusline_winid
+  if not (win and api.nvim_win_is_valid(win)) then win = api.nvim_get_current_win() end
+  local buf  = api.nvim_win_get_buf(win)
   local name = api.nvim_buf_get_name(buf)
 
   -- Workspace / active-repo segment (left, multi-repo only)
@@ -41,7 +45,7 @@ function M.render()
 
   -- Symbol context (right, via nvim-navic)
   local navic_part = ''
-  local ok_nav, navic = pcall(require, 'nvim-navic')
+  local ok_nav, navic = pcall(require, 'workspace.navic')
   if ok_nav and navic.is_available(buf) then
     local loc = navic.get_location({}, buf)
     if loc and loc ~= '' then

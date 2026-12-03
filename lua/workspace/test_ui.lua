@@ -10,7 +10,8 @@ local ns  = api.nvim_create_namespace('cs_testui')
 local function detect_framework()
   local cwd = require('workspace.repos').active_cwd()
   if fn.filereadable(cwd .. '/go.mod') == 1 then
-    return 'go', 'go test ./... 2>&1'
+    -- -v: without it `--- PASS:` lines are never printed and nothing is counted.
+    return 'go', 'go test -v ./... 2>&1'
   elseif fn.filereadable(cwd .. '/Cargo.toml') == 1 then
     return 'cargo', 'cargo test 2>&1'
   elseif fn.filereadable(cwd .. '/package.json') == 1 then
@@ -73,8 +74,28 @@ local PARSERS = {
     return pass, fail, skip
   end,
 }
-PARSERS.jest   = PARSERS.pytest
-PARSERS.vitest = PARSERS.pytest
+-- jest / vitest default reporters: one `PASS file` / `FAIL file` line per test
+-- file (jest), `✓ name` / `✕|× name` per file or test (vitest, jest --verbose).
+-- Best effort only — the exit code, not this parser, decides the verdict.
+local function js_parser(lines)
+  local pass, fail, skip = {}, {}, {}
+  local seen = {}
+  local function put(list, name)
+    name = vim.trim(name)
+    if name ~= '' and not seen[name] then seen[name] = true; table.insert(list, name) end
+  end
+  for _, l in ipairs(lines) do
+    local name = l:match('^%s*PASS%s+(.+)') or l:match('^%s*✓%s+(.+)')
+    if name then put(pass, name) end
+    name = l:match('^%s*FAIL%s+(.+)') or l:match('^%s*✕%s+(.+)') or l:match('^%s*×%s+(.+)')
+    if name then put(fail, name) end
+    name = l:match('^%s*○%s+(.+)') or l:match('^%s*↓%s+(.+)')
+    if name then put(skip, name) end
+  end
+  return pass, fail, skip
+end
+PARSERS.jest   = js_parser
+PARSERS.vitest = js_parser
 
 local function parse(framework, output_lines)
   local parser = PARSERS[framework]
@@ -84,7 +105,9 @@ end
 
 -- ── Result panel ─────────────────────────────────────────────────────────────
 
-local function show_results(framework, pass, fail, skip, raw_lines)
+local result_win   -- the last result float, replaced by the next run's
+
+local function show_results(framework, pass, fail, skip, raw_lines, code)
   local lines, hls = {}, {}
   local function add(line, hl)
     table.insert(lines, line)
@@ -92,13 +115,21 @@ local function show_results(framework, pass, fail, skip, raw_lines)
   end
 
   local total = #pass + #fail + #skip
-  local status_hl = #fail > 0 and 'DiagnosticError' or 'DiagnosticOk'
-  local status    = #fail > 0 and '✗ FAILED' or '✓ PASSED'
+  -- The exit code decides. A build error, a missing runner or output this
+  -- parser cannot read all exit non-zero without a single parsed failure.
+  local failed    = #fail > 0 or (code or 0) ~= 0
+  local status_hl = failed and 'DiagnosticError' or 'DiagnosticOk'
+  local status    = failed and '✗ FAILED' or '✓ PASSED'
 
   add('')
   add('  Test Results  [' .. framework .. ']  ' .. status, status_hl)
   add(('  %d passed  %d failed  %d skipped  (%d total)'):format(
     #pass, #fail, #skip, total), 'CSInfo')
+  if failed and #fail == 0 then
+    add(('  exit code %d, no failing test parsed — o for the full output'):format(code), 'DiagnosticWarn')
+  elseif total == 0 then
+    add('  no individual results parsed — o for the full output', 'CSInfo')
+  end
   add('')
 
   if #fail > 0 then
@@ -130,13 +161,18 @@ local function show_results(framework, pass, fail, skip, raw_lines)
 
   local W = math.min(64, vim.o.columns - 4)
   local H = math.min(#lines, math.floor(vim.o.lines * 0.7))
-  local win = api.nvim_open_win(buf, true, {
+  if result_win and api.nvim_win_is_valid(result_win) then pcall(api.nvim_win_close, result_win, true) end
+  -- The run finishes whenever it finishes — possibly mid-keystroke — so the
+  -- float opens unfocused, out of the way in the top-right corner.
+  local win = api.nvim_open_win(buf, false, {
     relative = 'editor', style = 'minimal', border = 'rounded',
     title = ' Tests ', title_pos = 'center',
+    footer = ' <C-w>w focus ', footer_pos = 'right',
     width = W, height = H,
-    row = math.floor((vim.o.lines - H) / 2),
-    col = math.floor((vim.o.columns - W) / 2),
+    row = 1,
+    col = math.max(0, vim.o.columns - W - 2),
   })
+  result_win = win
   vim.wo[win].number = false; vim.wo[win].cursorline = true
 
   local o = { buffer = buf, nowait = true, silent = true }
@@ -166,10 +202,15 @@ function M.run()
     return
   end
 
+  if M._running then
+    vim.notify('Tests are already running', vim.log.levels.WARN)
+    return
+  end
   vim.notify('Running ' .. framework .. ' tests…', vim.log.levels.INFO)
 
   local output = {}
-  vim.fn.jobstart(cmd, {
+  M._running = true
+  local ok, job = pcall(vim.fn.jobstart, cmd, {
     cwd = require('workspace.repos').active_cwd(),
     stdout_buffered = true,
     stderr_buffered = true,
@@ -177,15 +218,23 @@ function M.run()
     on_stderr = function(_, data) if data then vim.list_extend(output, data) end end,
     on_exit = function(_, code)
       vim.schedule(function()
+        M._running = false
         local pass, fail, skip = parse(framework, output)
-        show_results(framework, pass, fail, skip, output)
+        show_results(framework, pass, fail, skip, output, code)
         if code ~= 0 and #fail == 0 then
           vim.notify('Tests exited with code ' .. code, vim.log.levels.WARN)
         end
       end)
     end,
   })
+  -- A failed launch never reaches on_exit.
+  if not ok or job <= 0 then
+    M._running = false
+    vim.notify('Could not start: ' .. cmd, vim.log.levels.ERROR)
+  end
 end
+
+M._parsers = PARSERS   -- test seam
 
 function M.setup()
   vim.keymap.set('n', '<leader>ru', M.run, { desc = 'Test: run + show results' })

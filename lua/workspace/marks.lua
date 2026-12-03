@@ -39,7 +39,15 @@ function M.jump(slot)
     return
   end
   if fn.filereadable(mark.path) == 1 then
-    pcall(vim.cmd, 'edit ' .. fn.fnameescape(mark.path))
+    -- Always into the center window: from a side panel (winfixbuf) :edit would
+    -- fail and the cursor move below would land in the panel instead.
+    local ok_shell, shell = pcall(require, 'workspace.shell')
+    if ok_shell then pcall(api.nvim_set_current_win, shell.center()) end
+    local ok, err = pcall(vim.cmd, 'edit ' .. fn.fnameescape(mark.path))
+    if not ok then
+      vim.notify('Mark ' .. slot .. ': ' .. tostring(err), vim.log.levels.WARN)
+      return
+    end
     pcall(api.nvim_win_set_cursor, 0, { mark.line, mark.col })
   else
     vim.notify('File missing: ' .. mark.path, vim.log.levels.WARN)

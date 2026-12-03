@@ -8,13 +8,13 @@ local M            = {}
 
 local function inline_edit()
   local src_buf    = vim.api.nvim_get_current_buf()
-  local start_line = vim.fn.line "'<"
-  local end_line   = vim.fn.line "'>"
-  local lines      = vim.api.nvim_buf_get_lines(0, start_line - 1, end_line, false)
-  local ft         = vim.bo.filetype
+  local start_line, end_line = util.visual_range()
+  local lines      = vim.api.nvim_buf_get_lines(src_buf, start_line - 1, end_line, false)
+  local ft         = vim.bo[src_buf].filetype
 
   vim.ui.input({ prompt = 'Claude instruction: ' }, function(instruction)
     if not instruction or instruction == '' then return end
+    local anchor = util.anchor(src_buf, start_line - 1, end_line)
 
     run(table.concat({
       'Rewrite the following ' .. ft .. ' code according to this instruction:',
@@ -22,15 +22,13 @@ local function inline_edit()
       'Return ONLY the rewritten code, no explanations, no markdown fences.',
       '', table.concat(lines, '\n'),
     }, '\n'), 'rewriting…', function(result)
-      local result_lines = vim.split(result, '\n')
-      local diff = { '--- original', '+++ claude', '' }
-      for _, l in ipairs(lines)        do table.insert(diff, '- ' .. l) end
-      for _, l in ipairs(result_lines) do table.insert(diff, '+ ' .. l) end
+      local result_lines = vim.split(util.strip_fences(result), '\n', { plain = true })
 
-      preview_float(diff, ' Claude Edit Preview ', function()
-        vim.api.nvim_buf_set_lines(src_buf, start_line - 1, end_line, false, result_lines)
-        vim.notify('workspace: edit applied', vim.log.levels.INFO)
-      end)
+      util.diff_preview(lines, result_lines, ' Claude Edit Preview ', function()
+        if util.apply_range(src_buf, anchor, lines, result_lines) then
+          vim.notify('workspace: edit applied', vim.log.levels.INFO)
+        end
+      end, { on_cancel = function() util.release(src_buf, anchor) end })
     end)
   end)
 end
@@ -52,6 +50,7 @@ function M.generate()
 
   vim.ui.input({ prompt = 'Generate: ' }, function(instruction)
     if not instruction or instruction == '' then return end
+    local anchor = util.anchor(buf, row - 1, row - 1)
 
     run(table.concat({
       'File: ' .. fname .. (ft ~= '' and '  filetype: ' .. ft or ''),
@@ -62,15 +61,16 @@ function M.generate()
       '', 'Task: ' .. instruction, '',
       'Return ONLY the raw text to insert. No explanation. No markdown fences.',
     }, '\n'), 'generating…', function(text)
-      if text == '' then
-        vim.notify('Claude returned empty result', vim.log.levels.WARN); return
-      end
-      local result = vim.split(text, '\n', { plain = true })
+      local result = vim.split(util.strip_fences(text), '\n', { plain = true })
       preview_float(result, ' Claude: insert preview ', function()
-        vim.api.nvim_buf_set_lines(buf, row, row, false, result)
-        vim.api.nvim_win_set_cursor(win, { row + 1, 0 })
+        local at = util.insert_at(buf, anchor, result, true)
+        if not at then return end
+        -- The window may have moved on to another buffer while Claude worked.
+        if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf then
+          pcall(vim.api.nvim_win_set_cursor, win, { at + 1, 0 })
+        end
         vim.notify('Inserted ' .. #result .. ' line(s)', vim.log.levels.INFO)
-      end)
+      end, { on_cancel = function() util.release(buf, anchor) end })
     end)
   end)
 end
@@ -98,11 +98,12 @@ local function generate_tests(lines, ft)
     vim.cmd 'vsplit'
     local buf = vim.api.nvim_create_buf(false, true)
     vim.api.nvim_win_set_buf(0, buf)
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(result, '\n'))
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false,
+      vim.split(util.strip_fences(result), '\n', { plain = true }))
     vim.bo[buf].filetype  = ft
     vim.bo[buf].buftype   = 'nofile'
     vim.bo[buf].bufhidden = 'wipe'
-    vim.api.nvim_buf_set_name(buf, 'claude-tests.' .. ft)
+    util.name_scratch(buf, 'claude-tests.' .. ft)
     vim.notify('workspace: tests generated', vim.log.levels.INFO)
   end)
 end
@@ -112,7 +113,7 @@ vim.keymap.set('n', '<leader>cgt', function()
 end, { desc = 'tests (file)' })
 
 vim.keymap.set('v', '<leader>cgt', function()
-  local s, e = vim.fn.line "'<", vim.fn.line "'>"
+  local s, e = util.visual_range()
   generate_tests(vim.api.nvim_buf_get_lines(0, s - 1, e, false), vim.bo.filetype)
 end, { desc = 'tests (selection)' })
 

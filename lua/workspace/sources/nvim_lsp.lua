@@ -84,7 +84,10 @@ function source:_request(method, params, callback)
     client_call(self.client, 'cancel_request', self.request_ids[method])
     self.request_ids[method] = nil
   end
-  local _, req_id = client_call(self.client, 'request', method, params,
+  -- Declared before the call: a local is not in scope inside its own initialiser,
+  -- so the handler below would otherwise compare against a nil global.
+  local _, req_id
+  _, req_id = client_call(self.client, 'request', method, params,
     function(arg1, arg2, arg3)
       if self.request_ids[method] ~= req_id then return end
       self.request_ids[method] = nil
@@ -166,5 +169,8 @@ function M.setup()
     end,
   })
 end
+
+-- test seam
+M._source = source
 
 return M

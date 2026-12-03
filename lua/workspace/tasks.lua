@@ -9,7 +9,8 @@ local api = vim.api
 
 -- Where to look for a task file. In a multi-repo workspace tasks.json lives in
 -- each member repo, not the workspace root, so prefer the active repo's dir,
--- then the current file's dir, then the cwd.
+-- then the current file's dir, then the cwd. Never another member repo: a
+-- `build`/`run` picked up from an unrelated repo would run there unannounced.
 local function task_dirs()
   local dirs, seen = {}, {}
   local function add(d)
@@ -17,22 +18,22 @@ local function task_dirs()
   end
   local ok, repos = pcall(require, 'workspace.repos')
   if ok then
-    -- the active repo wins; then the current file's repo/dir; then, as a
-    -- fallback (e.g. focus on the tree), every workspace member repo.
-    pcall(function() add(repos.active_cwd()) end)
+    pcall(function()
+      local active = repos.active()
+      add(active and active.abspath)
+    end)
   end
   if vim.bo.buftype == '' then
     local bufdir = fn.expand('%:p:h')
     if bufdir ~= '' then add(bufdir) end
-  end
-  if ok and repos.list then
-    pcall(function() for _, m in ipairs(repos.list() or {}) do add(m.abspath) end end)
   end
   add(fn.getcwd())
   return dirs
 end
 
 -- Returns (tasks_table, dir) for the first dir that has a task file, else nil.
+-- A task file that exists but cannot be read is reported and ends the search
+-- (third result true) rather than silently handing over to the next directory.
 local function load_config()
   for _, dir in ipairs(task_dirs()) do
     -- tasks.json: { "build": "cargo build", "test": "cargo test" }
@@ -40,6 +41,10 @@ local function load_config()
     if fn.filereadable(json) == 1 then
       local ok, data = pcall(fn.json_decode, table.concat(fn.readfile(json), ''))
       if ok and type(data) == 'table' then return data, dir end
+      vim.notify(('Tasks: %s is not valid JSON%s'):format(
+        fn.fnamemodify(json, ':~'), ok and ' (expected an object)' or (': ' .. tostring(data))),
+        vim.log.levels.ERROR)
+      return nil, nil, true
     end
     -- .tasks.lua: return { build = 'cargo build', test = 'cargo test' }
     local lua = dir .. '/.tasks.lua'
@@ -91,29 +96,26 @@ end
 -- Run `cmd` from `dir` (so a member repo's task runs in that repo, not the
 -- workspace root).
 local function open_terminal(cmd, dir, name)
-  local full = (dir and dir ~= '')
-    and ('cd ' .. fn.shellescape(dir) .. ' && ' .. cmd) or cmd
-  -- Reuse existing task terminal if still alive
-  if _term_buf and api.nvim_buf_is_valid(_term_buf) then
-    -- Find its window or open a new split
-    for _, win in ipairs(api.nvim_list_wins()) do
-      if api.nvim_win_get_buf(win) == _term_buf then
-        api.nvim_set_current_win(win)
-        break
-      end
-    end
-    if api.nvim_get_current_buf() ~= _term_buf then
-      vim.cmd 'botright split'
-      api.nvim_set_current_buf(_term_buf)
-    end
-    -- Kill old job and restart
-    local job = vim.b[_term_buf] and vim.b[_term_buf].terminal_job_id
-    if job then pcall(fn.jobstop, job) end
-    vim.cmd('terminal ' .. full)
+  local old = (_term_buf and api.nvim_buf_is_valid(_term_buf)) and _term_buf or nil
+  -- Reuse the window of the previous task terminal, else open a new split.
+  local win = old and fn.bufwinid(old) or -1
+  if win ~= -1 then
+    api.nvim_set_current_win(win)
+    api.nvim_win_set_buf(win, api.nvim_create_buf(true, false))
   else
-    vim.cmd 'botright split'
+    vim.cmd 'botright new'
     api.nvim_win_set_height(0, math.floor(vim.o.lines * 0.28))
-    vim.cmd('terminal ' .. full)
+  end
+  -- jobstart, not `:terminal {cmd}`: the Ex command expands % and # in the
+  -- command line to file names, mangling `printf '%s'`, `date +%F` and the like.
+  local ok, err = pcall(fn.jobstart, cmd,
+    { term = true, cwd = (dir and dir ~= '') and dir or nil })
+  -- The previous run's buffer would otherwise pile up as a dead listed term://.
+  if old then pcall(api.nvim_buf_delete, old, { force = true }) end
+  if not ok then
+    _term_buf = nil
+    vim.notify('Tasks: ' .. tostring(err), vim.log.levels.ERROR)
+    return
   end
   _term_buf = api.nvim_get_current_buf()
   decorate(_term_buf, api.nvim_get_current_win(), name or 'task')
@@ -121,30 +123,39 @@ local function open_terminal(cmd, dir, name)
 end
 
 function M.run(name)
-  local tasks, dir = load_config()
+  local tasks, dir, reported = load_config()
   if not tasks then
-    vim.notify('Tasks: no tasks.json / .tasks.lua found (active repo, file dir, cwd)',
-               vim.log.levels.WARN)
+    if not reported then
+      vim.notify('Tasks: no tasks.json / .tasks.lua found (active repo, file dir, cwd)',
+                 vim.log.levels.WARN)
+    end
     return
   end
   local cmd = tasks[name]
-  if not cmd then
-    vim.notify('Tasks: unknown task "' .. name .. '"', vim.log.levels.ERROR)
+  if type(cmd) ~= 'string' then
+    vim.notify(('Tasks: %s task "%s" in %s'):format(
+      cmd == nil and 'unknown' or 'non-string', name, fn.fnamemodify(dir, ':t')),
+      vim.log.levels.ERROR)
     return
   end
-  open_terminal(cmd, dir, name)
+  -- Say whose task this is: the label is what stays visible while it runs.
+  open_terminal(cmd, dir, fn.fnamemodify(dir, ':t') .. ' · ' .. name)
 end
 
 function M.pick()
-  local tasks, dir = load_config()
+  local tasks, dir, reported = load_config()
   if not tasks then
-    vim.notify('Tasks: no tasks.json / .tasks.lua found (active repo, file dir, cwd)',
-               vim.log.levels.WARN)
+    if not reported then
+      vim.notify('Tasks: no tasks.json / .tasks.lua found (active repo, file dir, cwd)',
+                 vim.log.levels.WARN)
+    end
     return
   end
   local items = {}
   for name, cmd in pairs(tasks) do
-    table.insert(items, { name = name, cmd = cmd })
+    if type(name) == 'string' and type(cmd) == 'string' then
+      table.insert(items, { name = name, cmd = cmd })
+    end
   end
   if #items == 0 then
     vim.notify('Tasks: tasks file is empty', vim.log.levels.WARN)
@@ -152,7 +163,7 @@ function M.pick()
   end
   table.sort(items, function(a, b) return a.name < b.name end)
   vim.ui.select(items, {
-    prompt      = 'Run task',
+    prompt      = 'Run task (' .. fn.fnamemodify(dir, ':t') .. ')',
     format_item = function(item) return item.name .. '   ' .. item.cmd end,
   }, function(item)
     if item then M.run(item.name) end

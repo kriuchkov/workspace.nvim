@@ -4,7 +4,10 @@ local run  = util.run
 local M    = {}
 
 local function lsp_hover(bufnr)
-  local ok, params = pcall(vim.lsp.util.make_position_params)
+  -- Without a hover-capable client the sync request just sits out its timeout.
+  local client = vim.lsp.get_clients({ bufnr = bufnr, method = 'textDocument/hover' })[1]
+  if not client then return nil end
+  local ok, params = pcall(vim.lsp.util.make_position_params, 0, client.offset_encoding)
   if not ok then return nil end
   local res = vim.lsp.buf_request_sync(bufnr, 'textDocument/hover', params, 800)
   if not res then return nil end
@@ -71,13 +74,15 @@ function M.docs()
   parts[#parts + 1] = '```' .. ft
   parts[#parts + 1] = table.concat(lines, '\n')
   parts[#parts + 1] = '```'
+  local anchor = util.anchor(bufnr, row - 1, row - 1)
 
   run(table.concat(parts, '\n'), 'writing docs…', function(result)
-    local doc = vim.split(result:gsub('^```%w*\n?', ''):gsub('\n?```$', ''), '\n')
+    local doc = vim.split(util.strip_fences(result), '\n', { plain = true })
     util.preview_float(doc, ' Claude Docs ', function()
-      vim.api.nvim_buf_set_lines(bufnr, row - 1, row - 1, false, doc)
-      vim.notify('workspace: docs inserted', vim.log.levels.INFO)
-    end)
+      if util.insert_at(bufnr, anchor, doc) then
+        vim.notify('workspace: docs inserted', vim.log.levels.INFO)
+      end
+    end, { on_cancel = function() util.release(bufnr, anchor) end })
   end, { model = 'claude-sonnet-4-6' })
 end
 
@@ -94,36 +99,45 @@ local function parse_file_blocks(response)
   return files
 end
 
-local function open_bufs()
+-- Paths are sent relative to `cwd` — the directory the reply is resolved against
+-- again in apply_changes — not to Neovim's own cwd, which in a multi-repo
+-- workspace is the workspace root. Files outside it keep their absolute path.
+local function open_bufs(cwd)
   local result = {}
   for _, b in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_is_loaded(b) and vim.bo[b].buftype == ''
-       and vim.api.nvim_buf_get_name(b) ~= '' then
+    local name = vim.api.nvim_buf_get_name(b)
+    if vim.api.nvim_buf_is_loaded(b) and vim.bo[b].buftype == '' and name ~= '' then
       result[#result + 1] = {
         bufnr = b,
-        path  = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(b), ':~:.'),
+        path  = vim.fs.relpath(cwd, name) or name,
       }
     end
   end
   return result
 end
 
+local function is_absolute(path)
+  return path:sub(1, 1) == '/' or path:match('^%a:[/\\]') ~= nil
+end
+
 -- Float with y=apply, n=skip, q=cancel. Returns nothing; calls cb(action).
 local function composer_float(diff_lines, title, cb)
-  local display = vim.list_extend(vim.deepcopy(diff_lines),
-    { '', '  y  apply    n  skip    q  cancel all' })
+  local display = vim.deepcopy(diff_lines)
   local buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, display)
   vim.bo[buf].modifiable = false
+  vim.bo[buf].bufhidden  = 'wipe'
 
   local width  = math.min(math.floor(vim.o.columns * 0.80), 120)
-  local height = math.min(#display + 2, math.floor(vim.o.lines * 0.7))
+  local height = math.max(1, math.min(#display, math.floor(vim.o.lines * 0.7)))
   local win    = vim.api.nvim_open_win(buf, true, {
     relative = 'editor', style = 'minimal', border = 'rounded',
     width = width, height = height,
     col = math.floor((vim.o.columns - width) / 2),
     row = math.floor((vim.o.lines  - height) / 2),
     title = title, title_pos = 'center',
+    -- In the border so a long diff can't scroll the keys out of view.
+    footer = ' y apply · n skip · q cancel all ', footer_pos = 'center',
   })
   vim.wo[win].wrap = false
 
@@ -142,10 +156,11 @@ local function composer_float(diff_lines, title, cb)
   vim.keymap.set('n', '<Esc>', function() close(); cb('cancel') end, { buffer = buf, nowait = true })
 end
 
-local function apply_changes(changes)
+-- `known` maps the paths that were sent (see open_bufs) back to their buffers, so
+-- a file Claude echoes back is matched exactly instead of re-derived from a path.
+local function apply_changes(changes, cwd, known)
   local paths   = vim.tbl_keys(changes)
   local idx     = 1
-  local cwd     = require('workspace.repos').active_cwd()
 
   local function next_file()
     if idx > #paths then
@@ -153,8 +168,17 @@ local function apply_changes(changes)
     end
     local rel      = paths[idx]
     local new_lines = changes[rel]
-    local abs      = cwd .. '/' .. rel
-    local bufnr    = vim.fn.bufnr(abs)
+    local bufnr    = known[rel] or -1
+    local abs
+    if bufnr > 0 and vim.api.nvim_buf_is_valid(bufnr) then
+      abs = vim.api.nvim_buf_get_name(bufnr)
+    else
+      abs = vim.fs.normalize(is_absolute(rel) and rel or (cwd .. '/' .. rel))
+      bufnr = -1
+      for _, b in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.api.nvim_buf_get_name(b) == abs then bufnr = b; break end
+      end
+    end
 
     local old_lines = {}
     if bufnr > 0 and vim.api.nvim_buf_is_loaded(bufnr) then
@@ -177,12 +201,23 @@ local function apply_changes(changes)
     composer_float(diff_lines, title, function(action)
       if action == 'cancel' then return end
       if action == 'apply' then
+        -- A failed write (read-only buffer, unwritable path) must not drop the
+        -- files still waiting in the queue.
+        local ok, err
         if bufnr > 0 and vim.api.nvim_buf_is_loaded(bufnr) then
-          vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, new_lines)
+          ok, err = pcall(vim.api.nvim_buf_set_lines, bufnr, 0, -1, false, new_lines)
         else
-          vim.fn.writefile(new_lines, abs)
+          ok, err = pcall(function()
+            vim.fn.mkdir(vim.fs.dirname(abs), 'p')
+            vim.fn.writefile(new_lines, abs)
+          end)
         end
-        vim.notify('Applied: ' .. rel, vim.log.levels.INFO)
+        if ok then
+          vim.notify('Applied: ' .. rel, vim.log.levels.INFO)
+        else
+          vim.notify(('workspace: could not apply %s — %s'):format(rel, tostring(err)),
+            vim.log.levels.WARN)
+        end
       end
       idx = idx + 1
       vim.schedule(next_file)
@@ -193,7 +228,8 @@ local function apply_changes(changes)
 end
 
 function M.compose()
-  local bufs = open_bufs()
+  local cwd  = vim.fs.normalize(require('workspace.repos').active_cwd())
+  local bufs = open_bufs(cwd)
   if #bufs == 0 then
     vim.notify('workspace: no open file buffers', vim.log.levels.WARN); return
   end
@@ -211,7 +247,9 @@ function M.compose()
       '',
       'Current files:',
     }
+    local known = {}
     for _, b in ipairs(bufs) do
+      known[b.path] = b.bufnr
       local lines = vim.api.nvim_buf_get_lines(b.bufnr, 0, -1, false)
       if #lines <= 500 then
         parts[#parts + 1] = ''
@@ -227,8 +265,8 @@ function M.compose()
         util.read_float(vim.split(response, '\n'), ' Composer Response ', 'markdown')
         return
       end
-      apply_changes(changes)
-    end, { model = 'claude-sonnet-4-6' })
+      apply_changes(changes, cwd, known)
+    end, { model = 'claude-sonnet-4-6', cwd = cwd })
   end)
 end
 

@@ -289,4 +289,174 @@ describe('tabline rename_buf', function()
   end)
 end)
 
+-- ── closing a modified tab ────────────────────────────────────────────────────
+
+describe('tabline close of a modified buffer', function()
+  local function dirty_buf(name)
+    local buf = scratch_buf(name)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { 'unsaved' })
+    return buf
+  end
+
+  local function with_confirm(answer, fn_)
+    local orig = fn.confirm
+    vim.fn.confirm = function() return answer end
+    local ok, err = pcall(fn_)
+    vim.fn.confirm = orig
+    assert(ok, err)
+  end
+
+  it('treats an aborted dialog (<Esc>, confirm() == 0) as cancel', function()
+    local buf = dirty_buf()
+    with_confirm(0, function() assert.is_false(tl.close_normal(buf)) end)
+    assert.is_true(vim.api.nvim_buf_is_valid(buf))
+    assert.is_true(vim.bo[buf].modified)
+    delete_buf(buf)
+  end)
+
+  it('keeps the buffer on Cancel', function()
+    local buf = dirty_buf()
+    with_confirm(3, function() assert.is_false(tl.close_normal(buf)) end)
+    assert.is_true(vim.api.nvim_buf_is_valid(buf))
+    delete_buf(buf)
+  end)
+
+  it('discards on Discard', function()
+    local buf = dirty_buf()
+    with_confirm(2, function() assert.is_true(tl.close_normal(buf)) end)
+    assert.is_false(vim.api.nvim_buf_is_valid(buf))
+  end)
+
+  it('keeps the buffer and says why when the save fails', function()
+    local buf = dirty_buf()   -- no name: :write cannot succeed
+    local notes, orig = {}, vim.notify
+    vim.notify = function(msg, level) table.insert(notes, { msg = msg, level = level }) end
+    with_confirm(1, function() assert.is_false(tl.close_normal(buf)) end)
+    vim.notify = orig
+    assert.is_true(vim.api.nvim_buf_is_valid(buf))
+    assert.equals(1, #notes)
+    assert.equals(vim.log.levels.ERROR, notes[1].level)
+    delete_buf(buf)
+  end)
+
+  it('saves and closes on Save', function()
+    local path = fn.tempname() .. '.lua'
+    local buf = dirty_buf(path)
+    with_confirm(1, function() assert.is_true(tl.close_normal(buf)) end)
+    assert.is_false(vim.api.nvim_buf_is_valid(buf))
+    assert.same({ 'unsaved' }, fn.readfile(path))
+    fn.delete(path)
+  end)
+
+  it('a cancelled close leaves the tab in its group', function()
+    local buf = dirty_buf()
+    tl.group_add(buf, 'orbit')
+    with_confirm(0, function() tl.close(buf) end)
+    local gid = T.get_buf_group()[buf]
+    assert.is_not_nil(gid)
+    assert.equals('orbit', T.get_groups()[gid].name)
+    delete_buf(buf)
+  end)
+
+  it('keeps the window that shows the closed buffer', function()
+    local keep = scratch_buf(fn.tempname() .. '.lua')
+    local buf  = scratch_buf(fn.tempname() .. '.lua')
+    local win  = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_buf(win, buf)
+    vim.cmd 'topleft vsplit'
+    local side = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_buf(side, vim.api.nvim_create_buf(false, true))
+    vim.wo[side].winfixwidth = true      -- a panel: focus is here, not in the center
+
+    tl.close(buf)
+
+    assert.is_true(vim.api.nvim_win_is_valid(win))
+    assert.equals(keep, vim.api.nvim_win_get_buf(win))
+    vim.cmd 'only!'
+    vim.wo.winfixwidth = false
+    delete_buf(keep)
+  end)
+end)
+
+-- ── labels ────────────────────────────────────────────────────────────────────
+
+describe('tabline labels', function()
+  it('escapes % so a name is never read as a tabline item', function()
+    local buf = scratch_buf(fn.tempname() .. '/nova%20vega.txt')
+    vim.api.nvim_set_current_buf(buf)
+    tl.group_add(buf, '50%')
+    local shown = vim.api.nvim_eval_statusline(tl.render(), { use_tabline = true }).str
+    assert.is_truthy(shown:find('nova%20vega.txt', 1, true))
+    assert.is_truthy(shown:find('50%', 1, true))
+    delete_buf(buf)
+  end)
+end)
+
+-- ── per-directory persistence on :cd ──────────────────────────────────────────
+
+describe('tabline groups across a cwd change', function()
+  local dir_a, dir_b, grp
+
+  local function session_file(dir)
+    return session_dir .. '/' .. dir:gsub('[/\\]', '%%') .. '.json'
+  end
+  local function saved_groups(dir)
+    local data = fn.json_decode(table.concat(fn.readfile(session_file(dir)), ''))
+    local names = {}
+    for _, g in ipairs(data.groups or {}) do names[#names + 1] = g.name end
+    table.sort(names)
+    return names
+  end
+
+  before_each(function()
+    dir_a = fn.resolve(fn.tempname()); fn.mkdir(dir_a, 'p')
+    dir_b = fn.resolve(fn.tempname()); fn.mkdir(dir_b, 'p')
+    -- the handlers exactly as setup() registers them
+    grp = vim.api.nvim_create_augroup('cs_tabline_spec', { clear = true })
+    vim.api.nvim_create_autocmd('DirChangedPre', { group = grp, callback = T.on_dir_pre })
+    vim.api.nvim_create_autocmd('DirChanged',    { group = grp, callback = T.on_dir_changed })
+  end)
+
+  after_each(function()
+    vim.api.nvim_del_augroup_by_id(grp)
+    vim.cmd('cd ' .. fn.fnameescape(orig_cwd))
+    fn.delete(dir_a, 'rf'); fn.delete(dir_b, 'rf')
+  end)
+
+  it('saves the groups under the directory being left', function()
+    vim.cmd('cd ' .. fn.fnameescape(dir_a))
+    T.reset_state()
+    local buf = scratch_buf(dir_a .. '/orbit.lua')
+    tl.group_add(buf, 'orbit')
+
+    vim.cmd('cd ' .. fn.fnameescape(dir_b))
+
+    assert.same({ 'orbit' }, saved_groups(dir_a))
+    assert.equals(0, fn.filereadable(session_file(dir_b)))
+    delete_buf(buf)
+  end)
+
+  it('does not overwrite the groups saved for the directory being entered', function()
+    -- dir_b already has a saved session
+    vim.cmd('cd ' .. fn.fnameescape(dir_b))
+    T.reset_state()
+    local b = scratch_buf(dir_b .. '/vega.lua')
+    tl.group_add(b, 'vega')
+    T.save_session()
+
+    vim.cmd('cd ' .. fn.fnameescape(dir_a))
+    T.reset_state()
+    local a = scratch_buf(dir_a .. '/orbit.lua')
+    tl.group_add(a, 'orbit')
+
+    vim.cmd('cd ' .. fn.fnameescape(dir_b))
+
+    assert.same({ 'vega' }, saved_groups(dir_b))
+    local names = {}
+    for _, g in pairs(T.get_groups()) do names[#names + 1] = g.name end
+    assert.same({ 'vega' }, names)
+    delete_buf(a); delete_buf(b)
+  end)
+end)
+
 end) -- describe tabline (outer)

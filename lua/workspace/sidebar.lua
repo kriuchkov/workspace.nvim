@@ -25,18 +25,18 @@ end
 -- the tooltip (label) names the view on hover regardless.
 local function ic(cp) return vim.fn.nr2char(cp) end
 local VIEWS = {
-  { id = 'explorer', icon = ic(0xf07c), label = 'Explorer', kind = 'panel',
+  { id = 'explorer', icon = ic(0xf07c), label = 'Explorer', kind = 'panel', ft = 'cs_filetree',
     open  = function() require('workspace.filetree').open(nil, S.ab_win) end,
     close = function() require('workspace.filetree').close() end },
   { id = 'search', icon = ic(0xf002), label = 'Search', kind = 'launch',
     run = function() require('workspace.search').live_grep() end },
-  { id = 'git', icon = ic(0xf126), label = 'Git', kind = 'panel',
+  { id = 'git', icon = ic(0xf126), label = 'Git', kind = 'panel', ft = 'cs_gitui',
     open  = function() require('workspace.git_ui').open(S.ab_win) end,
     close = function() require('workspace.git_ui').close() end },
-  { id = 'outline', icon = ic(0xf0e8), label = 'Outline', kind = 'panel',
+  { id = 'outline', icon = ic(0xf0e8), label = 'Outline', kind = 'panel', ft = 'cs_outline',
     open  = function() require('workspace.outline').open(S.ab_win) end,
     close = function() require('workspace.outline').close() end },
-  { id = 'diagnostics', icon = ic(0xf188), label = 'Diagnostics', kind = 'panel',
+  { id = 'diagnostics', icon = ic(0xf188), label = 'Diagnostics', kind = 'panel', ft = 'cs_diagpanel',
     open  = function() require('workspace.diag_panel').open(S.ab_win) end,
     close = function() require('workspace.diag_panel').close() end,
     badge = diag_errors, badge_hl = 'CSAbBadgeErr' },
@@ -44,7 +44,7 @@ local VIEWS = {
     run = function() require('workspace.picker').buffers() end },
   { id = 'tests', icon = ic(0xf0c3), label = 'Tests', kind = 'launch',
     run = function() require('workspace.test_ui').run() end },
-  { id = 'todo', icon = ic(0xf046), label = 'TODO', kind = 'panel',
+  { id = 'todo', icon = ic(0xf046), label = 'TODO', kind = 'panel', ft = 'cs_todolist',
     open  = function() require('workspace.todo_comments').open_panel(S.ab_win) end,
     close = function() require('workspace.todo_comments').close_panel() end },
   { id = 'marks', icon = ic(0xf02e), label = 'Marks', kind = 'launch',
@@ -54,6 +54,15 @@ local VIEWS = {
 }
 local BY_ID, ORDER = {}, {}
 for i, v in ipairs(VIEWS) do BY_ID[v.id] = v; ORDER[i] = v.id end
+
+-- The window currently showing panel `id` (nil when it was closed behind our back).
+local function panel_win(id)
+  local v = id and BY_ID[id]
+  if not (v and v.ft) then return nil end
+  for _, w in ipairs(api.nvim_tabpage_list_wins(0)) do
+    if vim.bo[api.nvim_win_get_buf(w)].filetype == v.ft then return w end
+  end
+end
 
 -- Per-view selection keys (what you press) and their small superscript glyphs
 -- (what's shown next to the icon — subtler than full-size digits).
@@ -209,11 +218,13 @@ function M.select(id)
     vim.schedule(render_bar)
     return
   end
-  if S.active == id then
+  -- A panel that closed itself without telling us (q / :q inside it) is not
+  -- "active": selecting it must reopen it, not toggle a dead panel off.
+  if S.active == id and panel_win(id) then
     BY_ID[id].close()
     S.active = nil
   else
-    if S.active and BY_ID[S.active] then BY_ID[S.active].close() end
+    if S.active and S.active ~= id and BY_ID[S.active] then BY_ID[S.active].close() end
     v.open()
     S.active = id
   end
@@ -231,7 +242,7 @@ end
 
 function M.open()
   ensure_bar()
-  if not S.active then M.select 'explorer' end
+  if not panel_win(S.active) then M.select(S.active or 'explorer') end
 end
 
 function M.close()
@@ -243,14 +254,39 @@ function M.close()
   S.ab_win = nil
 end
 
--- Focus-first toggle: closed → open + focus; open but unfocused → focus;
--- already focused → close.
+-- Close the sidebar and return what was open, for M.resume() (zen, refused quit).
+function M.suspend()
+  if not (S.ab_win and api.nvim_win_is_valid(S.ab_win)) then return nil end
+  local saved = { active = panel_win(S.active) and S.active or false }
+  M.close()
+  return saved
+end
+
+-- Reopen what M.suspend() closed, leaving focus where it was.
+function M.resume(saved)
+  if not saved then return end
+  local back = api.nvim_get_current_win()
+  ensure_bar()
+  if saved.active then M.select(saved.active) end
+  if api.nvim_win_is_valid(back) then api.nvim_set_current_win(back) end
+  render_bar()
+end
+
+-- Focus-first toggle: closed → open with focus in the panel; open but unfocused →
+-- focus the panel; focus already inside the sidebar → close.
 function M.toggle()
   if not (S.ab_win and api.nvim_win_is_valid(S.ab_win)) then
     M.open()
-    M.focus()
-  elseif api.nvim_get_current_win() == S.ab_win then
+    local opened = panel_win(S.active)
+    if opened then api.nvim_set_current_win(opened) end
+    return
+  end
+  local cur = api.nvim_get_current_win()
+  local pw  = panel_win(S.active)
+  if cur == S.ab_win or cur == pw then
     M.close()
+  elseif pw then
+    api.nvim_set_current_win(pw)
   else
     M.focus()
   end
@@ -314,8 +350,10 @@ function M.setup()
   api.nvim_create_autocmd({ 'WinResized', 'WinClosed' }, {
     callback = function() vim.schedule(repin_widths) end,
   })
+  -- Scheduled: DiagnosticChanged also fires while a buffer is being deleted
+  -- (LSP detach), where changing the bar's text is refused with E565.
   api.nvim_create_autocmd({ 'DiagnosticChanged', 'BufEnter', 'TermClose' }, {
-    callback = function() M.refresh() end,
+    callback = function() vim.schedule(M.refresh) end,
   })
   vim.keymap.set('n', '<leader>e', M.toggle, { silent = true, desc = 'Toggle sidebar (activity bar)' })
   vim.keymap.set('n', '<leader>E', M.focus,  { silent = true, desc = 'Focus the activity bar' })

@@ -9,7 +9,7 @@ local S = {
   active   = false,
   content  = nil,   -- content window
   pads     = {},    -- padding window ids
-  sidebar  = false, -- was the activity bar open?
+  sidebar  = nil,   -- what sidebar.suspend() closed (bar + active panel)
   saved    = nil,   -- saved global + window options
   wo       = nil,   -- saved content window-local options
 }
@@ -38,11 +38,7 @@ function M.enable()
 
   -- Close the activity bar so padding centres against the full width.
   local ok_sb, sidebar = pcall(require, 'workspace.sidebar')
-  if ok_sb and sidebar._state and sidebar._state.ab_win
-     and api.nvim_win_is_valid(sidebar._state.ab_win) then
-    S.sidebar = true
-    pcall(sidebar.close)
-  end
+  if ok_sb then S.sidebar = sidebar.suspend() end
 
   S.content = api.nvim_get_current_win()
   S.saved = { showtabline = vim.o.showtabline, laststatus = vim.o.laststatus }
@@ -82,8 +78,11 @@ function M.disable()
   end
   vim.o.showtabline = S.saved.showtabline
   vim.o.laststatus  = S.saved.laststatus
-  if S.sidebar then pcall(function() require('workspace.sidebar').open() end) end
-  S.sidebar = false
+  if S.sidebar then pcall(function() require('workspace.sidebar').resume(S.sidebar) end) end
+  S.sidebar = nil
+  if S.content and api.nvim_win_is_valid(S.content) then
+    pcall(api.nvim_set_current_win, S.content)
+  end
   S.active = false
 end
 

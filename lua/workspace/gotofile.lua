@@ -56,7 +56,9 @@ function M.setup()
   local map = vim.keymap.set
   -- gf: try the smart resolver, fall back to the builtin.
   map('n', 'gf', function()
-    if not M.open_under_cursor() then pcall(vim.cmd, 'normal! gf') end
+    if not M.open_under_cursor() and not pcall(vim.cmd, 'normal! gf') then
+      vim.notify('No such file: ' .. fn.expand('<cfile>'), vim.log.levels.WARN)
+    end
   end, { silent = true, desc = 'Open file under cursor (smart)' })
 
   -- Double-click: open the file under the cursor, else default word select.

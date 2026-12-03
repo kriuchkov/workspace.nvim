@@ -124,7 +124,7 @@ bash scripts/check.sh        # syntax + module load + unit tests
 ```
 
 ```
-:checkhealth workspace       # inside Neovim
+:checkhealth workspace       # inside Neovim (or :WorkspaceHealth)
 ```
 
 ---
@@ -140,7 +140,8 @@ bash scripts/check.sh        # syntax + module load + unit tests
 | `<leader>wS` | Save workspace |
 | `<leader>ws` | Switch workspace |
 | `<leader>wl` | List workspaces |
-| `<leader>wp` | Repos overview |
+| `<leader>wp` | Repos overview (`:WorkspaceRepos`) |
+| `:WorkspaceInit` | Write a `.workspace/workspace.json` manifest for the scanned repos |
 | `<leader>wT` | Terminal in the active repo |
 | `<leader>wt` | New project from template |
 
@@ -173,9 +174,8 @@ bash scripts/check.sh        # syntax + module load + unit tests
 | `<leader>c!` | Shell command → Claude |
 | `<leader>cC` | Run a `.claude/commands/*.md` command |
 | `<leader>cm` | Open / create `CLAUDE.md` |
-| `<leader>cx` | Cancel running headless Claude jobs |
-| `<leader>cA` (visual) | Send selection to a connected Claude Code |
-| `<leader>cy` / `<leader>cY` | Accept / reject Claude Code inline diff |
+| `<leader>cx` | Cancel running headless Claude jobs (`:ClaudeCancel`) |
+| `:ClaudeLastResult` / `:ClaudeUsage` | Last command result / runs, turns and cost this session |
 
 ### Tabs (top bar)
 
@@ -206,9 +206,14 @@ bash scripts/check.sh        # syntax + module load + unit tests
 | `\` | File tree toggle |
 | `<leader>e` / `<leader>E` | Toggle / focus the activity bar (sidebar) |
 | `<leader>ff` / `<leader>fg` / `<leader>fr` / `<leader>fb` | Find files / grep / recent / buffers |
+| `<leader>fF` | Find files in the active repo |
 | `<leader>fG` / `<leader>fR` | Live grep scoped by glob / in the active repo |
+| `<C-f>` / `<C-b>` (in a picker) | Scroll the preview; `<C-u>` clears the query |
 | `<leader>?` | Keymap cheatsheet (live `<leader>` maps, grouped) |
 | `<leader>xx` / `<leader>xs` | Diagnostics panel / Symbols (outline) panel |
+| `<leader>xd` | Diagnostic float for the current line |
+| `]R` / `[R` | Next / previous LSP reference of the symbol under the cursor |
+| `<leader>N` | Notification history (info messages also show as a toast) |
 | `<leader>xo` | Outline panel |
 | `<leader>z` | Zen / reading mode |
 | `<leader>ub` | Toggle dark / light background (`:CSThemeToggle`) |

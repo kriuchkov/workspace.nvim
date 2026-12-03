@@ -39,6 +39,51 @@ end
 local STATUS_TTL_MS = 2000
 local _parse_cache = {}
 
+-- Run git in `cwd` without a shell; returns (code, stdout, stderr).
+local function git(cwd, args)
+  local cmd = { 'git', '-C', cwd }
+  vim.list_extend(cmd, args)
+  local ok, res = pcall(function() return vim.system(cmd, { text = true }):wait() end)
+  if not ok then return -1, '', tostring(res) end
+  return res.code, res.stdout or '', res.stderr or ''
+end
+
+local function git_err(out, err)
+  local msg = vim.trim(err ~= '' and err or out)
+  return msg ~= '' and msg or 'git failed'
+end
+
+-- Parse `git status --porcelain=v1 -z`. The NUL-separated form is the only one
+-- that carries paths verbatim: the line form C-quotes non-ASCII names, spaces
+-- and quotes. A rename/copy entry is followed by a second field holding the
+-- original path. Each entry: { x, y, path, orig?, dir? } (path repo-relative).
+function M.parse_status_z(out)
+  local fields = vim.split(out or '', '\0', { plain = true })
+  local entries, i = {}, 1
+  while i <= #fields do
+    local f = fields[i]
+    if #f >= 4 then
+      local e = { x = f:sub(1, 1), y = f:sub(2, 2), path = f:sub(4) }
+      if e.x == 'R' or e.x == 'C' or e.y == 'R' or e.y == 'C' then
+        e.orig = fields[i + 1]
+        i = i + 1
+      end
+      -- An untracked directory is listed as `dir/`.
+      if e.path:sub(-1) == '/' then e.path, e.dir = e.path:sub(1, -2), true end
+      entries[#entries + 1] = e
+    end
+    i = i + 1
+  end
+  return entries
+end
+
+-- Status entries for the repo at `cwd`; nil when it is not a git repository.
+function M.status_entries(cwd)
+  local code, out = git(cwd, { 'status', '--porcelain=v1', '-z' })
+  if code ~= 0 then return nil end
+  return M.parse_status_z(out)
+end
+
 -- Staged / unstaged file lists for one repo.
 local function parse_status(cwd)
   local cached = _parse_cache[cwd]
@@ -46,23 +91,28 @@ local function parse_status(cwd)
     return cached.unstaged, cached.staged
   end
   local unstaged, staged = {}, {}
-  local out = fn.system('git -C ' .. fn.shellescape(cwd) .. ' status --porcelain=v1 2>/dev/null')
-  for line in out:gmatch('[^\n]+') do
-    if #line >= 4 then
-      local x, y = line:sub(1, 1), line:sub(2, 2)
-      local path = line:sub(4)
-      path = path:match('^"(.+)"$') or path
-      path = path:match('.+ %-> (.+)') or path
-      if x ~= ' ' and x ~= '?' and x ~= '!' then
-        table.insert(staged,   { status = x, path = path })
-      end
-      if y ~= ' ' then
-        table.insert(unstaged, { status = y == '?' and '?' or y, path = path })
-      end
+  for _, e in ipairs(M.status_entries(cwd) or {}) do
+    if e.x ~= ' ' and e.x ~= '?' and e.x ~= '!' then
+      table.insert(staged,   { status = e.x, path = e.path, orig = e.orig, dir = e.dir })
+    end
+    if e.y ~= ' ' then
+      table.insert(unstaged, { status = e.y, path = e.path, orig = e.orig, dir = e.dir })
     end
   end
   _parse_cache[cwd] = { ts = vim.uv.now(), unstaged = unstaged, staged = staged }
   return unstaged, staged
+end
+
+-- `git rev-parse --show-toplevel` for `dir` (hits cached; nil outside a repository).
+local _toplevel = {}
+local function toplevel(dir)
+  if not _toplevel[dir] then
+    local code, out = git(dir, { 'rev-parse', '--show-toplevel' })
+    local top = vim.trim(out)
+    if code ~= 0 or top == '' then return nil end
+    _toplevel[dir] = top
+  end
+  return _toplevel[dir]
 end
 
 -- build_repos calls repo_status for every visible repo on each render (fold,
@@ -87,6 +137,7 @@ local function repo_status(abspath)
         st.branch = head:gsub('^No commits yet on ', '')
       else
         st.branch = head:match('^(.-)%.%.%.') or head:match('^([^%s]+)') or head
+        st.upstream = head:match('%.%.%.(%S+)')
       end
       st.ahead  = tonumber(line:match('ahead (%d+)'))  or 0
       st.behind = tonumber(line:match('behind (%d+)')) or 0
@@ -113,6 +164,15 @@ local function paint(buf, lines, hls)
   end
 end
 
+-- Both panels show the same repo state, so an action in either one (or a save,
+-- a focus return, a finished terminal job) repaints both.
+local refresh = {}
+local function refresh_all()
+  clear_status_cache()
+  if refresh.repos   then refresh.repos()   end
+  if refresh.changes then refresh.changes() end
+end
+
 -- ── REPOSITORIES overview (sidebar) ────────────────────────────────────────────
 
 local function build_repos(selected)
@@ -125,10 +185,22 @@ local function build_repos(selected)
 
   local ok, repos = pcall(require, 'workspace.repos')
   local list = ok and repos.list() or {}
-  if #list == 0 then
-    -- No workspace: treat the active repo as the single member.
-    local abs = active_repo()
-    list = { { abspath = abs, label = fn.fnamemodify(abs, ':t'), path = fn.fnamemodify(abs, ':t') } }
+  -- No manifest: the scan only reports repos nested *under* the root (submodules,
+  -- vendored clones, worktrees), so the repo we are standing in — resolved to its
+  -- toplevel, since the cwd may be a subdirectory — has to be added here.
+  if #list == 0 or (ok and repos.is_implicit and repos.is_implicit()) then
+    local extra = {}
+    for _, dir in ipairs { fn.getcwd(), active_repo() } do
+      local top = toplevel(dir)
+      local have = false
+      for _, m in ipairs(list)  do if m.abspath == top then have = true end end
+      for _, m in ipairs(extra) do if m.abspath == top then have = true end end
+      if top and not have then
+        local name = fn.fnamemodify(top, ':t')
+        extra[#extra + 1] = { abspath = top, label = name, path = name }
+      end
+    end
+    list = vim.list_extend(extra, list)
   end
 
   add('')
@@ -187,6 +259,7 @@ local function build_repos(selected)
     end
   end
   walk(root, 0)
+  if #root.order == 0 then add('  (not a git repository)', 'Comment') end
 
   add('')
   add('  <CR> open/fold   h/l fold', 'CSInfo')
@@ -195,7 +268,13 @@ local function build_repos(selected)
 end
 
 function M.open(anchor_win)
-  M._selected = M._selected or active_repo()
+  -- One panel at a time: a second open (keymap/palette while the sidebar panel
+  -- is up) would orphan the first window behind a stale M._panel_win.
+  if M._panel_win and api.nvim_win_is_valid(M._panel_win) then
+    api.nvim_set_current_win(M._panel_win)
+    return
+  end
+  M._selected = M._selected or toplevel(active_repo()) or active_repo()
 
   local buf = api.nvim_create_buf(false, true)
   vim.bo[buf].buftype   = 'nofile'
@@ -241,6 +320,21 @@ function M.open(anchor_win)
     M._changes_win = nil
     pcall(api.nvim_win_close, win, true); M._panel_win = nil
   end
+  -- Closed from inside (q, <Esc>, :q): un-mark the activity-bar icon, else the
+  -- next click only "toggles" a panel that is already gone.
+  api.nvim_create_autocmd('WinClosed', {
+    pattern = tostring(win), once = true,
+    callback = vim.schedule_wrap(function()
+      if M._panel_win == win then M._panel_win = nil end
+      if refresh.repos_win == win then refresh.repos = nil end
+      if M._panel_win then return end   -- already reopened
+      if M._changes_win and api.nvim_win_is_valid(M._changes_win) then
+        pcall(api.nvim_win_close, M._changes_win, true)
+      end
+      M._changes_win = nil
+      pcall(function() require('workspace.sidebar').deactivated 'git' end)
+    end),
+  })
 
   -- Re-render in place, keeping the cursor on its row (group headers stay put
   -- when folding, so the row is a stable anchor).
@@ -248,6 +342,12 @@ function M.open(anchor_win)
     local row = api.nvim_win_get_cursor(win)[1]
     render()
     pcall(api.nvim_win_set_cursor, win, { math.min(row, api.nvim_buf_line_count(buf)), 0 })
+  end
+
+  refresh.repos_win = win
+  refresh.repos = function()
+    if api.nvim_win_is_valid(win) and api.nvim_buf_is_valid(buf) then rerender()
+    else refresh.repos = nil end
   end
 
   local function set_fold(path, want)
@@ -258,7 +358,7 @@ function M.open(anchor_win)
 
   vim.keymap.set('n', 'q',     close,  o)
   vim.keymap.set('n', '<Esc>', close,  o)
-  vim.keymap.set('n', 'r',     function() clear_status_cache(); render() end, o)
+  vim.keymap.set('n', 'r',     refresh_all, o)
 
   local function open_repo(abspath)
     M._selected = abspath
@@ -299,27 +399,33 @@ function M.open(anchor_win)
     local ok, repos = pcall(require, 'workspace.repos')
     local list = ok and repos.list() or {}
     if #list == 0 then vim.notify('Not a multi-repo workspace', vim.log.levels.INFO); return end
-    local remaining, results = #list, {}
+    local remaining, results, failed = #list, {}, 0
     vim.notify('Fetch/pull ' .. remaining .. ' repos…', vim.log.levels.INFO)
-    local function finish(label, code)
-      results[#results + 1] = '  ' .. label .. (code == 0 and ' ✓' or ' ✗')
+    local function finish(label, code, err)
+      if code == 0 then
+        results[#results + 1] = '  ' .. label .. ' ✓'
+      else
+        failed = failed + 1
+        local why = vim.trim(err or ''):gsub('%s*\n%s*', ' · ')
+        results[#results + 1] = '  ' .. label .. ' ✗' .. (why ~= '' and ('  ' .. why) or '')
+      end
       remaining = remaining - 1
       if remaining == 0 then
-        vim.schedule(function()
-          table.sort(results)
-          vim.notify('Pull all repos:\n' .. table.concat(results, '\n'), vim.log.levels.INFO)
-          clear_status_cache()
-          if M._panel_win and api.nvim_win_is_valid(M._panel_win) then render() end
-        end)
+        table.sort(results)
+        vim.notify('Pull all repos:\n' .. table.concat(results, '\n'),
+          failed > 0 and vim.log.levels.WARN or vim.log.levels.INFO)
+        refresh_all()
       end
     end
     for _, m in ipairs(list) do
       local label = m.label or fn.fnamemodify(m.abspath, ':t')
-      local job = fn.jobstart({ 'git', '-C', m.abspath, 'pull', '--ff-only' }, {
-        on_exit = function(_, code) finish(label, code) end,
-      })
-      -- A failed launch never fires on_exit — count it now so the summary still fires.
-      if job <= 0 then finish(label, -1) end
+      local ok_job, err = pcall(vim.system,
+        { 'git', '-C', m.abspath, 'pull', '--ff-only' },
+        -- No tty to answer a credential prompt: fail fast instead of hanging.
+        { text = true, env = { GIT_TERMINAL_PROMPT = '0' } },
+        vim.schedule_wrap(function(res) finish(label, res.code, res.stderr) end))
+      -- A failed launch never fires the callback — count it now so the summary still fires.
+      if not ok_job then finish(label, -1, tostring(err)) end
     end
   end, o)
 end
@@ -368,7 +474,7 @@ local function build_changes(cwd, width)
   -- pinned to the right edge so it's always visible in the narrow panel.
   local function file_rows(files, section_name)
     for _, f in ipairs(files) do
-      local base = fn.fnamemodify(f.path, ':t')
+      local base = fn.fnamemodify(f.path, ':t') .. (f.dir and '/' or '')
       local dir  = fn.fnamemodify(f.path, ':h')
       if dir == '.' then dir = '' else dir = abbrev_dir(dir) end
       local icon, ihl = file_icon(base)
@@ -417,7 +523,7 @@ local function build_changes(cwd, width)
       end
       local scol = #content + #mid + #pad
       table.insert(hls, { li, scol, scol + #letter, STATUS_HL[f.status] or 'Normal' })
-      actions[li + 1] = { section = section_name, path = f.path, status = f.status }
+      actions[li + 1] = { section = section_name, path = f.path, status = f.status, orig = f.orig }
     end
   end
 
@@ -447,6 +553,9 @@ local function build_changes(cwd, width)
 end
 
 function M.show_changes(cwd)
+  -- Porcelain paths are relative to the repo root, so every git call and file
+  -- path below has to be anchored there even when given a subdirectory.
+  cwd = toplevel(cwd) or cwd
   local buf = api.nvim_create_buf(false, true)
   vim.bo[buf].buftype   = 'nofile'
   vim.bo[buf].bufhidden = 'wipe'
@@ -472,6 +581,20 @@ function M.show_changes(cwd)
     win = M._changes_win
     api.nvim_win_set_buf(win, buf)
     api.nvim_set_current_win(win)
+  elseif M._panel_win and api.nvim_win_is_valid(M._panel_win)
+      and api.nvim_win_get_config(M._panel_win).relative ~= '' then
+    -- Float panel (keymap/palette): a :split issued from a float divides the
+    -- last regular window instead, so CHANGES gets its own float beside it.
+    local pc = api.nvim_win_get_config(M._panel_win)
+    local h   = math.max(8, math.floor(vim.o.lines * 0.7))
+    local col = pc.col + pc.width + 2
+    if col + 46 > vim.o.columns then col = math.max(0, pc.col - 46) end
+    win = api.nvim_open_win(buf, true, {
+      relative = 'editor', style = 'minimal', border = 'rounded',
+      title = ' Changes ', title_pos = 'center',
+      width = 44, height = h,   -- 44 = sidebar FIXED_WIDTH.cs_gitchanges
+      row = math.max(0, math.floor((vim.o.lines - h) / 2) - 1), col = col,
+    })
   elseif M._panel_win and api.nvim_win_is_valid(M._panel_win) then
     local rbuf = api.nvim_win_get_buf(M._panel_win)
     local rh   = math.min(api.nvim_buf_line_count(rbuf) + 1, 12)
@@ -515,10 +638,26 @@ function M.show_changes(cwd)
   end
   local function section_of(a) return a and (a.header or a.section) end
 
-  vim.keymap.set('n', 'r', function() clear_status_cache(); render() end, o)
+  refresh.changes = function()
+    if not (api.nvim_win_is_valid(win) and api.nvim_buf_is_valid(buf)
+            and api.nvim_win_get_buf(win) == buf) then
+      refresh.changes = nil
+      return
+    end
+    render()
+    local n = api.nvim_buf_line_count(buf)
+    if api.nvim_win_get_cursor(win)[1] > n then pcall(api.nvim_win_set_cursor, win, { n, 0 }) end
+  end
+
+  vim.keymap.set('n', 'r', refresh_all, o)
   vim.keymap.set('n', 'q', function()
+    local floating = api.nvim_win_get_config(win).relative ~= ''
     if M._panel_win and api.nvim_win_is_valid(M._panel_win) then
       api.nvim_set_current_win(M._panel_win)
+    end
+    if floating then
+      pcall(api.nvim_win_close, win, true)
+      M._changes_win = nil
     end
   end, o)
   vim.keymap.set('n', 'h', function() fold(section_of(cur()), true)  end, o)
@@ -527,13 +666,15 @@ function M.show_changes(cwd)
   vim.keymap.set('n', 's', function()
     local a = cur()
     if not (a and a.path) then return end
-    if a.section == 'unstaged' then
-      fn.system('git -C ' .. fn.shellescape(cwd) .. ' add -- ' .. fn.shellescape(a.path))
-    else
-      fn.system('git -C ' .. fn.shellescape(cwd) .. ' restore --staged -- ' .. fn.shellescape(a.path))
+    local args = a.section == 'unstaged' and { 'add', '--', a.path }
+                                          or  { 'restore', '--staged', '--', a.path }
+    -- A staged rename is two index entries; unstage both halves.
+    if a.section == 'staged' and a.orig then args[#args + 1] = a.orig end
+    local code, out, err = git(cwd, args)
+    if code ~= 0 then
+      vim.notify(('git %s failed: %s'):format(args[1], git_err(out, err)), vim.log.levels.ERROR)
     end
-    clear_status_cache()   -- staging changed the status; drop the cached list
-    render()
+    refresh_all()   -- staging changed the status; repaint both panels
   end, o)
 
   vim.keymap.set('n', '<CR>', function()
@@ -701,7 +842,8 @@ function M.show_changes(cwd)
   end, o)
 
   vim.keymap.set('n', 'c', function()
-    local diff = fn.trim(fn.system('git -C ' .. fn.shellescape(cwd) .. ' diff --staged 2>/dev/null'))
+    local _, diff = git(cwd, { 'diff', '--staged' })
+    diff = vim.trim(diff)
     if diff == '' then
       vim.notify('Nothing staged to commit', vim.log.levels.WARN)
       return
@@ -710,42 +852,81 @@ function M.show_changes(cwd)
     local function do_commit(prefill)
       vim.ui.input({ prompt = 'Commit message: ', default = prefill or '' }, function(msg)
         if not msg or msg == '' then return end
-        local out = fn.system('git -C ' .. fn.shellescape(cwd)
-                            .. ' commit -m ' .. fn.shellescape(msg) .. ' 2>&1')
-        vim.notify(out, vim.log.levels.INFO)
-        clear_status_cache()   -- committed files leave the staged list
-        render()
+        local code, out, err = git(cwd, { 'commit', '-m', msg })
+        if code ~= 0 then
+          vim.notify('git commit failed: ' .. git_err(out, err), vim.log.levels.ERROR)
+        else
+          vim.notify(vim.trim(out), vim.log.levels.INFO)
+        end
+        refresh_all()   -- committed files leave the staged list; ahead count moves
       end)
     end
 
-    -- Try to generate via Claude; fall back to blank input on any failure.
-    if fn.executable('claude') == 0 then do_commit(); return end
+    -- Message generation is optional: without the CLI, when the run cannot be
+    -- launched, or on a second `c` while a generation is still pending (a run
+    -- that fails later reports its own error but never calls back), fall back
+    -- to the plain prompt.
+    if fn.executable('claude') == 0 or M._commit_gen[cwd] then
+      M._commit_gen[cwd] = nil
+      do_commit()
+      return
+    end
 
-    vim.notify('Generating commit message…', vim.log.levels.INFO)
+    -- Keep the request bounded: a lockfile/vendor diff adds nothing to a subject line.
+    local MAX_DIFF = 200000
+    if #diff > MAX_DIFF then diff = diff:sub(1, MAX_DIFF) .. '\n[diff truncated]' end
     local prompt = 'Generate a concise, conventional-commits git commit message for this diff.\n'
                 .. 'Rules: imperative mood, ≤72 chars, no quotes, no explanation — output ONLY the message.\n\n'
                 .. diff
-    local result = {}
-    fn.jobstart({ 'claude', '--print', prompt }, {
-      cwd = cwd,
-      stdout_buffered = true,
-      on_stdout = function(_, data) if data then vim.list_extend(result, data) end end,
-      on_exit = function(_, code)
-        vim.schedule(function()
-          local generated = code == 0 and fn.trim(table.concat(result, '\n')) or ''
-          do_commit(generated ~= '' and generated or nil)
-        end)
-      end,
-    })
+    local token = {}
+    M._commit_gen[cwd] = token
+    local ok, job = pcall(function()
+      return require('workspace.claude.util').run(prompt, 'Generating commit message…', function(text)
+        if M._commit_gen[cwd] ~= token then return end   -- superseded by a manual commit
+        M._commit_gen[cwd] = nil
+        do_commit(vim.trim(text):match('[^\n]+'))
+      end, { cwd = cwd })
+    end)
+    if not ok or not job then
+      M._commit_gen[cwd] = nil
+      do_commit()
+    end
   end, o)
 
   vim.keymap.set('n', 'P', function()
+    if M._pushing[cwd] then
+      vim.notify('Push already running', vim.log.levels.INFO)
+      return
+    end
+    clear_status_cache()
+    local st = repo_status(cwd)
+    local what = ('Push %s → %s (%d ahead)?'):format(
+      st.branch ~= '' and st.branch or 'HEAD', st.upstream or 'no upstream', st.ahead)
+    if fn.confirm(what, '&Push\n&Cancel', 2) ~= 1 then return end
+
+    M._pushing[cwd] = true
     vim.notify('Pushing…', vim.log.levels.INFO)
-    local out = fn.system('git -C ' .. fn.shellescape(cwd) .. ' push 2>&1')
-    vim.notify(out ~= '' and out or 'Push complete.', vim.log.levels.INFO)
-    render()
+    local function done(code, out, err)
+      M._pushing[cwd] = nil
+      if code ~= 0 then
+        vim.notify('git push failed: ' .. git_err(out, err), vim.log.levels.ERROR)
+      else
+        -- git reports a successful push on stderr.
+        local msg = vim.trim(err ~= '' and err or out)
+        vim.notify(msg ~= '' and msg or 'Push complete.', vim.log.levels.INFO)
+      end
+      refresh_all()
+    end
+    local ok, launch_err = pcall(vim.system, { 'git', '-C', cwd, 'push' },
+      -- No tty to answer a credential prompt: fail fast instead of hanging.
+      { text = true, env = { GIT_TERMINAL_PROMPT = '0' } },
+      vim.schedule_wrap(function(res) done(res.code, res.stdout or '', res.stderr or '') end))
+    if not ok then done(-1, '', tostring(launch_err)) end
   end, o)
 end
+
+M._commit_gen = {}   -- cwd -> token of a pending commit-message generation
+M._pushing    = {}   -- cwd -> true while a push is running
 
 function M.close()
   if M._changes_win and api.nvim_win_is_valid(M._changes_win) then
@@ -781,6 +962,18 @@ function M.setup()
   api.nvim_create_user_command('WorkspaceChanges', function(a)
     M.show_changes(dir_arg(a.args))
   end, { nargs = '?', complete = 'dir', desc = 'Show CHANGES for a repo (default: active repo)' })
+
+  -- Keep the panels honest after changes made elsewhere (a save, a commit in
+  -- lazygit or a terminal, another app). Debounced: saves arrive in bursts.
+  local timer = assert(vim.uv.new_timer())
+  api.nvim_create_autocmd({ 'BufWritePost', 'FocusGained', 'TermClose' }, {
+    group = api.nvim_create_augroup('cs_gitui_refresh', { clear = true }),
+    callback = function()
+      if not (refresh.repos or refresh.changes) then return end
+      timer:stop()
+      timer:start(200, 0, vim.schedule_wrap(refresh_all))
+    end,
+  })
 end
 
 return M

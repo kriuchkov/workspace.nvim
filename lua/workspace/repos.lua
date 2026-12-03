@@ -48,11 +48,14 @@ local function scan_repos(root)
   local out = fn.systemlist({
     'find', root, '-maxdepth', '4', '-name', '.git', '-not', '-path', '*/node_modules/*',
   })
-  if vim.v.shell_error ~= 0 then return {} end
+  -- find exits non-zero when it merely could not read one directory, and its
+  -- complaints are mixed into the output: keep the hits, drop the rest.
   local dirs = {}
   for _, g in ipairs(out) do
-    local d = strip_slash(fn.fnamemodify(g, ':h'))
-    if d ~= root then table.insert(dirs, d) end
+    if g:sub(1, 1) == '/' and g:sub(-5) == '/.git' then
+      local d = strip_slash(fn.fnamemodify(g, ':h'))
+      if d ~= root then table.insert(dirs, d) end
+    end
   end
   return dirs
 end
@@ -324,13 +327,19 @@ function M.refresh_active(force)
   api.nvim_exec_autocmds('User', { pattern = 'ClaudespaceRepoChanged', modeline = false })
 end
 
--- Asynchronously refresh a repo's git status, then redraw the winbar.
-function M.refresh_status(member)
+-- Asynchronously refresh a repo's git status, then redraw the winbar and tell
+-- listeners (User CSRepoStatus) so views drawn from the cache can re-render.
+-- `force` skips the TTL (after a save / focus regain the cache is known stale).
+function M.refresh_status(member, force)
   if not member then return end
   local cached = state.status[member.abspath]
-  if cached and (uv.now() - cached.ts) < STATUS_TTL then return end
-  state.status[member.abspath] = cached or { branch = '', ahead = 0, behind = 0, dirty = 0, ts = 0 }
-  vim.system(
+  if cached and (cached.pending or (not force and (uv.now() - cached.ts) < STATUS_TTL)) then
+    return
+  end
+  cached = cached or { branch = '', ahead = 0, behind = 0, dirty = 0, ts = 0 }
+  cached.pending = true
+  state.status[member.abspath] = cached
+  local spawned = pcall(vim.system,
     { 'git', '-C', member.abspath, 'status', '--porcelain=v1', '--branch' },
     { text = true },
     vim.schedule_wrap(function(res)
@@ -345,7 +354,8 @@ function M.refresh_status(member)
             elseif head:match('%(no branch%)') then
               st.branch = 'detached'
             else
-              st.branch = head:match('^([^%.%s]+)') or ''
+              -- "<branch>...<upstream> [ahead N]"; the branch itself may contain dots
+              st.branch = head:match('^(.-)%.%.%.') or head:match('^(%S+)') or ''
             end
             st.ahead  = tonumber(line:match('ahead (%d+)'))  or 0
             st.behind = tonumber(line:match('behind (%d+)')) or 0
@@ -356,8 +366,10 @@ function M.refresh_status(member)
       end
       state.status[member.abspath] = st
       pcall(vim.cmd, 'redrawstatus!')
+      pcall(api.nvim_exec_autocmds, 'User', { pattern = 'CSRepoStatus', modeline = false })
     end)
   )
+  if not spawned then cached.pending = nil end
 end
 
 -- ── Manifest authoring ────────────────────────────────────────────────────────
@@ -368,6 +380,17 @@ function M.init_manifest()
   local root = find_root(cwd) or strip_slash(fn.fnamemodify(cwd, ':p'))
   local dir  = root .. '/.workspace'
   local path = dir .. '/' .. fn.fnamemodify(MANIFEST, ':t')
+
+  -- A hand-edited manifest (exclude / pin lists) must not be replaced silently.
+  for _, existing in ipairs { path, root .. '/' .. OLD_MANIFEST } do
+    if fn.filereadable(existing) == 1 then
+      local choice = fn.confirm(
+        fn.fnamemodify(existing, ':~') .. ' already exists. Replace it with a fresh scan?',
+        '&Yes\n&No', 2)
+      if choice ~= 1 then return end
+      break
+    end
+  end
 
   local parents, exact = {}, {}
   for _, d in ipairs(scan_repos(root)) do
@@ -407,35 +430,52 @@ end
 
 function M.show()
   if not state.loaded then M.load() end
-  local active = state.active
-  local lines, line_member = {}, {}
-  local function add(text, member) lines[#lines + 1] = text; line_member[#lines] = member end
+  local lines, line_member
+  local function build()
+    lines, line_member = {}, {}
+    local active = state.active
+    local function add(text, member) lines[#lines + 1] = text; line_member[#lines] = member end
 
-  add('')
-  add('  ' .. (state.name or '?')
-      .. (state.implicit and '  (scanned — :ClaudespaceWorkspaceInit to pin)' or ''))
-  add('')
-  local last_group
-  for _, m in ipairs(state.members) do
-    if m.group ~= last_group then add('  ' .. m.group); last_group = m.group end
-    local st   = state.status[m.abspath]
-    local mark = (m == active) and '▎' or ' '
-    local info = ''
-    if st then
-      if st.branch ~= '' then info = info .. '  ' .. st.branch end
-      if st.dirty  > 0  then info = info .. ' ●' .. st.dirty  end
-      if st.ahead  > 0  then info = info .. ' ↑' .. st.ahead  end
-      if st.behind > 0  then info = info .. ' ↓' .. st.behind end
+    add('')
+    add('  ' .. (state.name or '?')
+        .. (state.implicit and '  (scanned — :WorkspaceInit to pin)' or ''))
+    add('')
+    local last_group
+    for _, m in ipairs(state.members) do
+      if m.group ~= last_group then add('  ' .. m.group); last_group = m.group end
+      local st   = state.status[m.abspath]
+      local mark = (m == active) and '▎' or ' '
+      local info = ''
+      if st then
+        if st.branch ~= '' then info = info .. '  ' .. st.branch end
+        if st.dirty  > 0  then info = info .. ' ●' .. st.dirty  end
+        if st.ahead  > 0  then info = info .. ' ↑' .. st.ahead  end
+        if st.behind > 0  then info = info .. ' ↓' .. st.behind end
+      end
+      add(mark .. '   ' .. m.label .. info, m)
+      M.refresh_status(m)
     end
-    add(mark .. '   ' .. m.label .. info, m)
-    M.refresh_status(m)
+    add('')
+    add('  ⏎ jump   g git   q close')
   end
-  add('')
-  add('  ⏎ jump   g git   c claude   q close')
+  build()
 
   local buf = api.nvim_create_buf(false, true)
+  vim.bo[buf].bufhidden = 'wipe'
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].modifiable = false
+  -- Statuses land asynchronously (none are cached on the first open): redraw
+  -- the list while the float is up. Returning true drops the autocmd.
+  api.nvim_create_autocmd('User', {
+    pattern = 'CSRepoStatus',
+    callback = function()
+      if not api.nvim_buf_is_valid(buf) then return true end
+      build()
+      vim.bo[buf].modifiable = true
+      api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+      vim.bo[buf].modifiable = false
+    end,
+  })
   local width = 56
   local win = api.nvim_open_win(buf, true, {
     relative = 'editor', style = 'minimal', border = 'rounded',
@@ -523,7 +563,7 @@ function M.show_info(path)
   local last = fn.systemlist({ 'git', '-C', m.abspath, 'log', '-1', '--pretty=%h  %s' })
   if vim.v.shell_error == 0 and last[1] then add('  last: ' .. last[1], 'Comment'); add('') end
 
-  add('  g git   c claude   ⏎ tree   q close', 'Comment')
+  add('  g git   ⏎ tree   q close', 'Comment')
 
   local buf = api.nvim_create_buf(false, true)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
@@ -555,6 +595,7 @@ function M.terminal()
   local cwd = M.active_cwd()
   vim.cmd 'botright split'
   api.nvim_win_set_height(0, math.floor(vim.o.lines * 0.28))
+  require('workspace.shell').mark_bottom(api.nvim_get_current_win())
   local buf = api.nvim_create_buf(true, false)
   api.nvim_win_set_buf(0, buf)
   fn.termopen(vim.o.shell, { cwd = cwd })
@@ -594,32 +635,36 @@ end
 function M.setup()
   M.load()
 
-  api.nvim_create_autocmd({ 'BufEnter', 'BufWritePost' }, {
-    callback = function() M.refresh_active() end,
+  api.nvim_create_autocmd('BufEnter', { callback = function() M.refresh_active() end })
+  -- A save changes the repo's dirty count even though the active repo did not.
+  api.nvim_create_autocmd('BufWritePost', {
+    callback = function()
+      M.refresh_active()
+      M.refresh_status(state.active, true)
+    end,
   })
   -- A cwd change can mean a different workspace → full reload (re-scan). On mere
   -- focus regain, only re-stat the active repo (the scan is too heavy to repeat).
   api.nvim_create_autocmd('DirChanged', { callback = function() M.load() end })
   api.nvim_create_autocmd('FocusGained', {
     callback = function()
-      if state.active then
-        state.status[state.active.abspath] = nil  -- bust TTL so it refetches
-        M.refresh_status(state.active)
-      end
+      M.refresh_status(state.active, true)
     end,
   })
 
-  api.nvim_create_user_command('ClaudespaceWorkspaceInit', M.init_manifest,
-    { desc = 'Generate .workspace/workspace.json from a repo scan' })
-  api.nvim_create_user_command('ClaudespaceRepos', M.show,
-    { desc = 'Show workspace repos' })
+  -- The Claudespace* names predate the rename; kept as aliases.
+  for _, name in ipairs { 'WorkspaceInit', 'ClaudespaceWorkspaceInit' } do
+    api.nvim_create_user_command(name, M.init_manifest,
+      { desc = 'Generate .workspace/workspace.json from a repo scan' })
+  end
+  for _, name in ipairs { 'WorkspaceRepos', 'ClaudespaceRepos' } do
+    api.nvim_create_user_command(name, M.show, { desc = 'Show workspace repos' })
+  end
 
   vim.keymap.set('n', '<leader>wp', M.show, { silent = true, desc = 'Workspace: repos overview' })
   vim.keymap.set('n', '<leader>wT', M.terminal, { silent = true, desc = 'Workspace: terminal in active repo' })
-  vim.keymap.set('n', '<leader>fr', function() M.find_files() end,
+  vim.keymap.set('n', '<leader>fF', function() M.find_files() end,
     { silent = true, desc = 'Find files in active repo' })
-  vim.keymap.set('n', '<leader>fG', function() M.grep_files() end,
-    { silent = true, desc = 'Grep in active repo' })
 end
 
 return M

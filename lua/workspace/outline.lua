@@ -12,25 +12,10 @@ local S = {
   symbols    = {},   -- flat: { depth, name, kind, lnum, col }
 }
 
--- ── Symbol icons (VSCode-style) ───────────────────────────────────────────────
+-- ── Symbol icons ──────────────────────────────────────────────────────────────
+-- Glyphs come from workspace.navic (the one SymbolKind icon table).
 
-local ICONS = {
-  [1]  = ' ',  -- File
-  [2]  = ' ',  -- Module
-  [3]  = ' ',  -- Namespace
-  [4]  = ' ',  -- Package
-  [5]  = ' ',  -- Class
-  [6]  = ' ',  -- Method
-  [7]  = ' ',  -- Property
-  [8]  = ' ',  -- Field
-  [9]  = ' ',  -- Constructor
-  [10] = ' ',  -- Enum
-  [11] = ' ',  -- Interface
-  [12] = ' ',  -- Function
-  [13] = ' ',  -- Variable
-  [14] = ' ',  -- Constant
-  [23] = ' ',  -- Struct
-}
+local navic = require 'workspace.navic'
 local ICON_HL = {
   [5]  = 'CSTreeDir',    -- Class  → blue
   [6]  = 'CSGit',        -- Method → yellow
@@ -67,7 +52,7 @@ local function render()
     lines = { '', '  (no symbols)', '  attach LSP or save file' }
   else
     for _, sym in ipairs(S.symbols) do
-      local icon = ICONS[sym.kind] or ' '
+      local icon = navic.kind_icon(sym.kind)
       local pad  = string.rep('  ', sym.depth)
       table.insert(lines, pad .. icon .. ' ' .. sym.name)
       local ihl = ICON_HL[sym.kind] or 'CSTreeFile'
@@ -86,10 +71,17 @@ end
 
 -- ── LSP request ───────────────────────────────────────────────────────────────
 
+-- A window the outline can describe: a real split showing a file buffer. The
+-- tree, the activity bar, floats and terminals are never adopted as the source.
+local function is_source(win)
+  return win and api.nvim_win_is_valid(win) and win ~= S.win
+    and api.nvim_win_get_config(win).relative == ''
+    and vim.bo[api.nvim_win_get_buf(win)].buftype == ''
+end
+
 local function request(win)
-  if not (win and api.nvim_win_is_valid(win)) then return end
+  if not is_source(win) then S.symbols = {}; render(); return end
   local buf = api.nvim_win_get_buf(win)
-  if vim.bo[buf].buftype ~= '' then return end
 
   local clients = vim.tbl_filter(function(c)
     return c:supports_method('textDocument/documentSymbol')
@@ -100,6 +92,8 @@ local function request(win)
   local params = { textDocument = vim.lsp.util.make_text_document_params(buf) }
   clients[1]:request('textDocument/documentSymbol', params, function(err, result)
     if not (S.win and api.nvim_win_is_valid(S.win)) then return end
+    -- The source moved on while the server was answering: this reply is stale.
+    if S.source_win ~= win or not api.nvim_win_is_valid(win) or api.nvim_win_get_buf(win) ~= buf then return end
     S.symbols = (err or not result) and {} or flatten(result)
     render()
     M.sync_cursor(win)
@@ -131,16 +125,19 @@ local function create_buf()
   local o = { buffer = buf, nowait = true, silent = true }
   local k = vim.keymap.set
 
-  k('n', '<CR>', function()
+  local function jump()
     local row = api.nvim_win_get_cursor(S.win)[1]
     local sym = S.symbols[row]
     if not sym then return end
     if S.source_win and api.nvim_win_is_valid(S.source_win) then
       api.nvim_set_current_win(S.source_win)
+      vim.cmd "normal! m'"
       pcall(api.nvim_win_set_cursor, S.source_win, { sym.lnum, sym.col })
+      vim.cmd 'normal! zz'
     end
-  end, o)
-  k('n', 'l',     function() vim.keymap.get('n', '<CR>', o) end, o)
+  end
+  k('n', '<CR>', jump, o)
+  k('n', 'l',    jump, o)
   k('n', 'r',     function() request(S.source_win) end, o)
   k('n', 'q',     M.close, o)
   k('n', '<Esc>', M.close, o)
@@ -154,7 +151,16 @@ function M.open(anchor_win)
     api.nvim_set_current_win(S.win)
     return
   end
-  S.source_win = api.nvim_get_current_win()
+  -- Opened from the activity bar / tree the current window is not a file window:
+  -- describe the center one instead.
+  local cur = api.nvim_get_current_win()
+  if is_source(cur) then
+    S.source_win = cur
+  else
+    local ok, shell = pcall(require, 'workspace.shell')
+    S.source_win = ok and shell.center() or cur
+  end
+  S.symbols    = {}
   S.buf        = create_buf()
 
   if anchor_win and api.nvim_win_is_valid(anchor_win) then S.anchor = anchor_win end
@@ -178,7 +184,11 @@ function M.open(anchor_win)
   api.nvim_create_autocmd('WinClosed', {
     pattern  = tostring(S.win),
     once     = true,
-    callback = function() S.win = nil end,
+    callback = function()
+      S.win = nil
+      -- q / :q inside the panel must also un-mark the activity-bar icon.
+      pcall(function() require('workspace.sidebar').deactivated 'outline' end)
+    end,
   })
 
   request(S.source_win)
@@ -186,7 +196,7 @@ end
 
 function M.close()
   if S.win and api.nvim_win_is_valid(S.win) then
-    api.nvim_win_close(S.win, true)
+    pcall(api.nvim_win_close, S.win, true)
   end
   S.win = nil
 end
@@ -203,7 +213,9 @@ function M.setup()
     callback = function()
       if not (S.win and api.nvim_win_is_valid(S.win)) then return end
       local cur = api.nvim_get_current_win()
-      if cur ~= S.win then S.source_win = cur; vim.schedule(function() request(S.source_win) end) end
+      if is_source(cur) then S.source_win = cur end
+      -- Also when the source window itself switched to a non-file buffer: clears the list.
+      if cur == S.source_win then vim.schedule(function() request(S.source_win) end) end
     end,
   })
 
@@ -211,7 +223,7 @@ function M.setup()
   api.nvim_create_autocmd('CursorMoved', {
     callback = function()
       if not (S.win and api.nvim_win_is_valid(S.win)) then return end
-      if api.nvim_get_current_win() ~= S.win then M.sync_cursor() end
+      if api.nvim_get_current_win() == S.source_win then M.sync_cursor() end
     end,
   })
 

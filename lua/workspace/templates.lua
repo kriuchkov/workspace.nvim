@@ -118,6 +118,9 @@ local function write_file(path, content)
   local dir = fn.fnamemodify(path, ':h')
   if dir ~= '' and dir ~= '.' then fn.mkdir(dir, 'p') end
   local lines = vim.split(type(content) == 'function' and content() or content, '\n', { plain = true })
+  -- writefile ends every item with a newline, so the empty item left by a
+  -- trailing "\n" would become a blank last line.
+  if #lines > 1 and lines[#lines] == '' then lines[#lines] = nil end
   fn.writefile(lines, path)
 end
 
@@ -142,7 +145,8 @@ function M.create(template_key, project_name, base_dir)
     return
   end
 
-  base_dir = base_dir or fn.getcwd()
+  -- Typed paths arrive verbatim: without this, `~/code` creates a literal `~` directory.
+  base_dir = vim.fs.normalize(base_dir or fn.getcwd())
   local project_dir = base_dir .. '/' .. project_name
   if fn.isdirectory(project_dir) == 1 then
     vim.notify('Directory already exists: ' .. project_dir, vim.log.levels.ERROR)

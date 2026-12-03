@@ -60,8 +60,11 @@ function M.goto_func(dir)
     end
   end
   if target then
+    vim.cmd "normal! m'"
     vim.api.nvim_win_set_cursor(0, { target[1] + 1, target[2] })
     vim.cmd 'normal! zz'
+  else
+    vim.notify('No ' .. (dir > 0 and 'next' or 'previous') .. ' function', vim.log.levels.INFO)
   end
 end
 
@@ -78,10 +81,6 @@ local WANT_KIND = {
   [12] = true, -- Function
   [23] = true, -- Struct
 }
-local KIND_ICON = {
-  [5] = '', [6] = '', [9] = '', [10] = '',
-  [11] = '', [12] = '', [23] = '',
-}
 local KIND_NAME = {
   [5] = 'class', [6] = 'method', [9] = 'ctor', [10] = 'enum',
   [11] = 'interface', [12] = 'func', [23] = 'struct',
@@ -95,9 +94,17 @@ local TYPE_NODES = {
            type_alias_declaration = true, enum_declaration = true },
 }
 
-local function jump(s)
-  pcall(vim.api.nvim_win_set_cursor, 0, { s.lnum, s.col })
-  vim.cmd 'normal! zz'
+-- Jump inside the window/buffer the symbols were requested for; if that window
+-- has moved on to another file, reopen the file rather than moving its cursor.
+local function jump(s, buf, win)
+  if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf then
+    vim.api.nvim_set_current_win(win)
+    vim.cmd "normal! m'"
+    pcall(vim.api.nvim_win_set_cursor, win, { s.lnum, s.col })
+    vim.cmd 'normal! zz'
+  elseif s.path ~= '' then
+    require('workspace.picker').open_file(s.path, s.lnum, s.col + 1)
+  end
 end
 
 local function flatten_lsp(symbols, out)
@@ -113,16 +120,17 @@ local function flatten_lsp(symbols, out)
   return out
 end
 
-local function show(syms)
+local function show(syms, buf, win)
   if #syms == 0 then
     vim.notify('No functions or structures found', vim.log.levels.INFO); return
   end
+  local navic = require 'workspace.navic'
   local fmt = function(s)
-    return (KIND_ICON[s.kind] or ' ') .. '  ' .. s.name
+    return navic.kind_icon(s.kind) .. ' ' .. s.name
         .. '   ' .. (KIND_NAME[s.kind] or '') .. '  :' .. s.lnum
   end
   local picker = require 'workspace.picker'
-  local fname  = vim.api.nvim_buf_get_name(0)
+  local fname  = vim.api.nvim_buf_get_name(buf)
   local items  = {}
   for _, s in ipairs(syms) do
     items[#items + 1] = { text = fmt(s), path = fname, lnum = s.lnum, col = s.col }
@@ -131,16 +139,16 @@ local function show(syms)
     title = 'Functions & structures',
     items = items,
     preview = picker.file_preview,
-    on_select = function(it) jump(it) end,
+    on_select = function(it) jump(it, buf, win) end,
   }
 end
 
-local function pick_treesitter()
-  local ok, parser = pcall(vim.treesitter.get_parser)
+local function pick_treesitter(buf, win)
+  local ok, parser = pcall(vim.treesitter.get_parser, buf)
   if not ok or not parser then
     vim.notify('No LSP or treesitter for this file', vim.log.levels.WARN); return
   end
-  local lang    = FT[vim.bo.filetype] or parser:lang()
+  local lang    = FT[vim.bo[buf].filetype] or parser:lang()
   local want_fn = FUNC_NODES[lang] or {}
   local want_ty = TYPE_NODES[lang] or {}
   local tree = parser:parse()[1]; if not tree then return end
@@ -151,7 +159,7 @@ local function pick_treesitter()
       if want_fn[t] or want_ty[t] then
         local nm   = child:field('name')[1]
         local r, c = (nm or child):start()
-        local name = nm and vim.treesitter.get_node_text(nm, 0) or t
+        local name = nm and vim.treesitter.get_node_text(nm, buf) or t
         syms[#syms + 1] = { name = name, kind = want_fn[t] and 12 or 23,
                             lnum = r + 1, col = c }
       end
@@ -160,21 +168,25 @@ local function pick_treesitter()
   end
   walk(tree:root())
   table.sort(syms, function(a, b) return a.lnum < b.lnum end)
-  show(syms)
+  show(syms, buf, win)
 end
 
 -- Pick a function/struct in the current file and jump to it. Uses LSP document
 -- symbols (language-accurate), falling back to treesitter when no LSP attached.
 function M.pick()
-  local buf = vim.api.nvim_get_current_buf()
+  -- Captured now: the reply is asynchronous and "current" may be something else by then.
+  local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
   local clients = vim.tbl_filter(function(c)
     return c:supports_method('textDocument/documentSymbol')
   end, vim.lsp.get_clients({ bufnr = buf }))
-  if #clients == 0 then pick_treesitter(); return end
+  if #clients == 0 then pick_treesitter(buf, win); return end
   local params = { textDocument = vim.lsp.util.make_text_document_params(buf) }
   clients[1]:request('textDocument/documentSymbol', params, function(err, result)
-    if err or not result then pick_treesitter(); return end
-    show(flatten_lsp(result))
+    -- The user moved on while the server was answering: do not pop a picker
+    -- over whatever they are doing now.
+    if not vim.api.nvim_buf_is_valid(buf) or vim.api.nvim_get_current_buf() ~= buf then return end
+    if err or not result then pick_treesitter(buf, win); return end
+    show(flatten_lsp(result), buf, win)
   end, buf)
 end
 

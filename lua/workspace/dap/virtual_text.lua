@@ -265,7 +265,9 @@ function M.setup(opts)
     vim.api.nvim_create_user_command('DapVirtualTextEnable',        M.enable,  {})
     vim.api.nvim_create_user_command('DapVirtualTextDisable',       M.disable, {})
     vim.api.nvim_create_user_command('DapVirtualTextToggle',        M.toggle,  {})
-    vim.api.nvim_create_user_command('DapVirtualTextForceRefresh',  M.refresh, {})
+    -- Wrapped: a command callback receives its args table, which refresh()
+    -- would take for a session.
+    vim.api.nvim_create_user_command('DapVirtualTextForceRefresh',  function() M.refresh() end, {})
   end
 
   local ID = 'cs_dap_virtual_text'
@@ -283,6 +285,11 @@ function M.setup(opts)
 
   dap.listeners.after.event_terminated[ID]  = on_exit
   dap.listeners.after.event_exited[ID]      = on_exit
+  -- A disconnect or a dying adapter ends the session without either event.
+  dap.listeners.after.disconnect[ID]        = on_exit
+  dap.listeners.on_session[ID] = function(_, new)
+    if not new then on_exit() end
+  end
   dap.listeners.before.event_continued[ID]  = on_continue
   dap.listeners.before.continue[ID]         = on_continue
 
@@ -305,7 +312,10 @@ function M.setup(opts)
     end
   end
 
-  dap.listeners.after.event_stopped[ID .. '_frame'] = function(session, body)
+  -- On stackTrace, not event_stopped: nvim-dap fetches the frames asynchronously
+  -- after the stopped event, so its listeners still see the previous stop's
+  -- frames (or none); after.stackTrace runs once thread.frames is current.
+  dap.listeners.after.stackTrace[ID] = function(session, _, body)
     if not options.enabled or not body then return end
     if session.stopped_thread_id
         and session.threads[session.stopped_thread_id]
@@ -329,10 +339,6 @@ function M.setup(opts)
   end
 
   dap.listeners.after.variables[ID]       = M.refresh
-  dap.listeners.after.stackTrace[ID]      = function(session, body, _)
-    if not options.enabled then return end
-    -- reuse event_stopped frame listener logic above
-  end
 
   dap.listeners.after.exceptionInfo[ID] = function(_, _, response)
     if not options.enabled or not response then return end

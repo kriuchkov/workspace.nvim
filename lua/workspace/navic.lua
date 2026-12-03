@@ -171,7 +171,7 @@ function lib.parse(symbols)
 end
 
 function lib.request_symbol(for_buf, handler, client, file_uri, retry_count)
-	local textDocument_argument = vim.lsp.util.make_text_document_params()
+	local textDocument_argument = vim.lsp.util.make_text_document_params(for_buf)
 	if retry_count == nil then
 		retry_count = 10
 	elseif retry_count == 0 then
@@ -322,6 +322,12 @@ local config = {
 	lsp = { auto_attach = false, preference = nil },
 	format_text = function(a) return a end,
 }
+-- Kinds whose glyph is not a literal above: written as codepoints so they survive
+-- tools that strip private-use characters.
+for kind, cp in pairs({ [2] = 0xf1b3, [4] = 0xf187, [7] = 0xf0ad, [8] = 0xf02b,
+	[9] = 0xf013, [22] = 0xf03a, [24] = 0xf0e7 }) do
+	config.icons[kind] = vim.fn.nr2char(cp) .. " "
+end
 setmetatable(config.icons, { __index = function() return "? " end })
 
 local function setup_auto_attach(opts)
@@ -378,6 +384,12 @@ function M.setup(opts)
 		vim.validate({ format_text = { opts.format_text, "f" } })
 		config.format_text = opts.format_text
 	end
+end
+
+-- Icon ("glyph + space") for an LSP SymbolKind number: the one icon table shared
+-- by the outline, the symbols picker and the completion menu.
+function M.kind_icon(kind)
+	return config.icons[kind]
 end
 
 function M.get_data(bufnr)
