@@ -70,7 +70,17 @@ function M.sync_cursor()
   for line, it in pairs(S.line_map) do
     if it.lnum <= cur and (not best or it.lnum > S.line_map[best].lnum) then best = line end
   end
+  -- Remembered so that landing on this row (the sync itself, or just focusing
+  -- the panel) is not taken for a request to scroll the source.
+  S.synced = best
   if best then pcall(api.nvim_win_set_cursor, S.win, { best, 0 }) end
+end
+
+-- The source window still shows the document the TOC was built from. It is the
+-- single center window, so it may well be showing another file by now.
+local function source_live()
+  return S.source_win and api.nvim_win_is_valid(S.source_win)
+    and api.nvim_win_get_buf(S.source_win) == S.source_buf
 end
 
 -- ── Jump ──────────────────────────────────────────────────────────────────────
@@ -83,8 +93,10 @@ end
 -- Scroll the source to the heading under the panel cursor, keeping focus in the
 -- panel (live preview while moving with j/k).
 local function preview()
-  local it = item_here()
-  if not (it and S.source_win and api.nvim_win_is_valid(S.source_win)) then return end
+  local row = api.nvim_win_get_cursor(S.win)[1]
+  local it  = S.line_map[row]
+  if not (it and source_live()) or row == S.synced then return end
+  S.synced = row
   pcall(api.nvim_win_set_cursor, S.source_win, { it.lnum, 0 })
   api.nvim_win_call(S.source_win, function() vim.cmd 'normal! zz' end)
 end
@@ -93,6 +105,11 @@ end
 local function jump()
   local it = item_here()
   if not (it and S.source_win and api.nvim_win_is_valid(S.source_win)) then return end
+  if not source_live() then
+    -- Bring the document back rather than jumping around in an unrelated buffer.
+    if not api.nvim_buf_is_valid(S.source_buf) then return end
+    if not pcall(api.nvim_win_set_buf, S.source_win, S.source_buf) then return end
+  end
   api.nvim_set_current_win(S.source_win)
   pcall(api.nvim_win_set_cursor, S.source_win, { it.lnum, 0 })
   vim.cmd 'normal! zz'
@@ -165,7 +182,8 @@ function M.setup()
     callback = function(a)
       if not (S.win and api.nvim_win_is_valid(S.win)) then return end
       if a.buf == S.buf then return end
-      if is_md(a.buf) then
+      -- Only the buffer being looked at (BufWritePost also fires for `:wall`).
+      if is_md(a.buf) and a.buf == api.nvim_get_current_buf() then
         S.source_win = api.nvim_get_current_win()
         S.source_buf = a.buf
         vim.schedule(render)

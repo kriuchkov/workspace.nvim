@@ -80,7 +80,7 @@ function M.open(anchor_win)
   if S.win and api.nvim_win_is_valid(S.win) then api.nvim_set_current_win(S.win); return end
   S.buf = api.nvim_create_buf(false, true)
   vim.bo[S.buf].buftype   = 'nofile'
-  vim.bo[S.buf].bufhidden = 'hide'
+  vim.bo[S.buf].bufhidden = 'wipe'   -- a fresh buffer is made on every open
   vim.bo[S.buf].swapfile  = false
   vim.bo[S.buf].filetype  = 'cs_diagpanel'
 
@@ -109,6 +109,7 @@ function M.open(anchor_win)
   vim.keymap.set('n', 'f',    fix_lsp,    o)
   vim.keymap.set('n', 'c',    fix_claude, o)
   vim.keymap.set('n', 'q',    M.close,    o)
+  vim.keymap.set('n', '<Esc>', M.close,   o)
   vim.keymap.set('n', 'r',    render,     o)
 
   api.nvim_create_autocmd('WinClosed', {

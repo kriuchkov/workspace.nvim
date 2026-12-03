@@ -139,7 +139,8 @@ local function go_methods(name, dir)
     if ok then
       for i, line in ipairs(lines) do
         local recv, method = line:match '^func%s*(%b())%s*([%w_]+)'
-        if recv and method and recv:match('%*?([%w_]+)%s*%)$') == name then
+        -- Drop type parameters first: `(s *Stack[T])` is still a method of Stack.
+        if recv and method and recv:gsub('%b[]', ''):match('%*?([%w_]+)%s*%)$') == name then
           list[#list + 1] = { filename = file, lnum = i, col = 1, text = vim.trim(line) }
         end
       end
@@ -155,7 +156,7 @@ M._clear_methods_cache = function() _methods_cache = {} end
 local TS_METHOD_LANG = {
   rust = 'rust',
   typescript = 'typescript', typescriptreact = 'tsx',
-  javascript = 'javascript', javascriptreact = 'jsx',
+  javascript = 'javascript', javascriptreact = 'javascript',   -- no separate jsx parser
 }
 -- container node → { field that holds the type name, method node type inside body }
 local CONTAINER = {
@@ -245,7 +246,9 @@ local function do_show(force)
   local params = vim.lsp.util.make_position_params(0, clients[1].offset_encoding)
   params.context = { includeDeclaration = false }
 
-  vim.lsp.buf_request(bufnr, 'textDocument/references', params, function(err, result)
+  -- One client only (the one the params were encoded for): buf_request would ask
+  -- every server and let whichever answers last overwrite the count.
+  clients[1]:request('textDocument/references', params, function(err, result)
     if err or not result then return end
     -- Курсор мог уйти, пока ждали ответ — рисуем только если всё ещё на той же строке.
     if vim.api.nvim_get_current_buf() ~= bufnr then return end
@@ -264,7 +267,7 @@ local function do_show(force)
       virt_lines_above = true,
       virt_lines = { { { indent .. '┊ ' .. label, 'CsRefLens' } } },
     })
-  end)
+  end, bufnr)
 end
 
 local function auto_show()

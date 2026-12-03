@@ -1,11 +1,20 @@
 local map = vim.keymap.set
 
+-- One failed clone (offline first run, a moved repo) must not abort the rest of
+-- startup: vim.pack.add raises for the whole call.
+local function pack_add(specs)
+  local ok, err = pcall(vim.pack.add, specs)
+  if not ok then
+    vim.notify('workspace: plugin install failed\n' .. tostring(err), vim.log.levels.WARN)
+  end
+end
+
 -- ── Fuzzy finder ──────────────────────────────────────────────────────────────
 -- Native picker (prompt + results + preview, fuzzy via matchfuzzypos, async via
 -- vim.system). Backs vim.ui.select and every workspace picker; no telescope.
 -- plenary stays for neotest and the todo search job.
 
-vim.pack.add { 'https://github.com/nvim-lua/plenary.nvim' }
+pack_add { 'https://github.com/nvim-lua/plenary.nvim' }
 
 local picker = require 'workspace.picker'
 picker.setup()
@@ -20,7 +29,7 @@ map('n', '<leader>fr', function() picker.oldfiles() end, { desc = 'Recent files'
 -- Per-buffer activation via FileType autocmd — avoids nvim-treesitter.configs API
 -- that doesn't exist on the main branch.
 
-vim.pack.add { 'https://github.com/nvim-treesitter/nvim-treesitter' }
+pack_add { 'https://github.com/nvim-treesitter/nvim-treesitter' }
 pcall(function()
   local ts    = require 'nvim-treesitter'
   local langs = {

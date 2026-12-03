@@ -5,6 +5,7 @@
 --
 --   static source:  opts.items = { {text=, ...}, ... }   (or opts.load(cb))
 --   dynamic source: opts.dynamic = function(query, cb) -> cancel   (per keystroke)
+--                   cb(items, { message = 'shown when empty', more = true })
 --   preview:        opts.preview = function(item) -> { lines=, ft=, lnum= }
 --   accept:         opts.on_select(item)      cancel: opts.on_cancel()
 local M = {}
@@ -13,6 +14,7 @@ local api, fn = vim.api, vim.fn
 local uv = vim.uv or vim.loop
 
 local P = nil                      -- the one live picker's state
+local MAX_ROWS = 500               -- rows rendered; the selection never leaves them
 local NS = api.nvim_create_namespace 'cs_picker'
 
 -- ── Windows ───────────────────────────────────────────────────────────────────
@@ -65,7 +67,8 @@ local function open_windows(has_preview)
   end
 end
 
-local function close()
+-- keep_insert: the caller opens another picker right away, so Insert mode stays.
+local function close(keep_insert)
   local p = P
   if not p then return end
   P = nil                    -- first, so a re-entrant WinClosed callback no-ops
@@ -75,7 +78,22 @@ local function close()
   for _, w in ipairs { p.prompt_win, p.list_win, p.prev_win } do
     if w and api.nvim_win_is_valid(w) then pcall(api.nvim_win_close, w, true) end
   end
-  if api.nvim_get_mode().mode:sub(1, 1) == 'i' then vim.cmd 'stopinsert' end
+  if keep_insert or api.nvim_get_mode().mode:sub(1, 1) ~= 'i' then return end
+  -- Leaving Insert mode moves the cursor one column left in the window that regains
+  -- focus. Put it back the moment the mode has really ended (InsertLeave fires
+  -- after that shift, and before any scheduled on_select / on_cancel callback).
+  local w, cur, buf = p.origin_win, p.origin_cur, p.origin_buf
+  if w and cur then
+    api.nvim_create_autocmd('InsertLeave', {
+      once = true,
+      callback = function()
+        if api.nvim_win_is_valid(w) and api.nvim_win_get_buf(w) == buf then
+          pcall(api.nvim_win_set_cursor, w, cur)
+        end
+      end,
+    })
+  end
+  vim.cmd 'stopinsert'
 end
 
 -- ── Rendering ─────────────────────────────────────────────────────────────────
@@ -86,7 +104,7 @@ local function set_title()
   local n = #P.matches
   local shown = n == 0 and 0 or math.min(P.sel, n)
   pcall(api.nvim_win_set_config, P.prompt_win,
-    { title = string.format(' %s   %d/%d ', P.title, shown, n), title_pos = 'left' })
+    { title = string.format(' %s   %d/%d%s ', P.title, shown, n, P.more and '+' or ''), title_pos = 'left' })
 end
 
 local function render()
@@ -94,11 +112,11 @@ local function render()
   local empty = #P.matches == 0
   local lines = {}
   if empty then
-    local hint = (P.dynamic and P.query == '') and 'Type to search…' or 'No matches'
+    local hint = P.message or ((P.dynamic and P.query == '') and 'Type to search…' or 'No matches')
     lines = { '   ' .. hint }
   else
     for i, it in ipairs(P.matches) do
-      if i > 500 then break end
+      if i > MAX_ROWS then break end
       lines[i] = (it.icon and (it.icon .. ' ') or '') .. it.text
     end
   end
@@ -111,15 +129,19 @@ local function render()
     pcall(api.nvim_buf_add_highlight, P.list_buf, NS, 'CSPickerHint', 0, 0, -1)
   else
     for i, it in ipairs(P.matches) do
-      if i > 500 then break end
+      if i > MAX_ROWS then break end
       -- Match positions from matchfuzzypos index into it.text; shift past the icon.
       local off = it.icon and (#it.icon + 1) or 0
       if it.icon and it.icon_hl then
         pcall(api.nvim_buf_add_highlight, P.list_buf, NS, it.icon_hl, i - 1, 0, #it.icon)
       end
       if it.pos then
+        -- matchfuzzypos reports character indices; highlights need byte columns.
+        local wide = it.text:find('[\128-\255]') ~= nil
         for _, cpos in ipairs(it.pos) do
-          pcall(api.nvim_buf_add_highlight, P.list_buf, NS, 'CSPickerMatch', i - 1, cpos + off, cpos + off + 1)
+          local s, e = cpos, cpos + 1
+          if wide then s, e = fn.byteidx(it.text, cpos), fn.byteidx(it.text, cpos + 1) end
+          pcall(api.nvim_buf_add_highlight, P.list_buf, NS, 'CSPickerMatch', i - 1, s + off, e + off)
         end
       end
     end
@@ -128,7 +150,7 @@ local function render()
   if api.nvim_win_is_valid(P.list_win) then
     -- No full-width selection bar on an empty list.
     vim.wo[P.list_win].cursorline = not empty
-    P.sel = math.min(math.max(P.sel or 1, 1), math.max(#P.matches, 1))
+    P.sel = math.min(math.max(P.sel or 1, 1), math.max(math.min(#P.matches, MAX_ROWS), 1))
     pcall(api.nvim_win_set_cursor, P.list_win, { P.sel, 0 })
   end
   set_title()
@@ -186,9 +208,15 @@ local function run_dynamic()
   local self = P                     -- identity: a result from a closed picker must not land in its successor
   local q = P.query
   if P.cancel then pcall(P.cancel); P.cancel = nil end
-  P.cancel = P.dynamic(q, vim.schedule_wrap(function(items)
-    if P ~= self then return end
+  -- A cancelled job still reports whatever it had printed, so identity alone is
+  -- not enough: only the most recent query may land.
+  P.gen = (P.gen or 0) + 1
+  local gen = P.gen
+  P.cancel = P.dynamic(q, vim.schedule_wrap(function(items, info)
+    if P ~= self or P.gen ~= gen then return end
     P.matches = items or {}
+    P.message = info and info.message or nil
+    P.more    = info and info.more or false
     P.sel = 1
     render()
   end))
@@ -221,7 +249,7 @@ end
 
 local function move(delta)
   if not P or #P.matches == 0 then return end
-  local n = #P.matches
+  local n = math.min(#P.matches, MAX_ROWS)
   P.sel = ((P.sel - 1 + delta) % n) + 1   -- wrap around top/bottom
   pcall(api.nvim_win_set_cursor, P.list_win, { P.sel, 0 })
   set_title()
@@ -245,9 +273,9 @@ end
 local function scroll_preview(delta)
   if P and P.prev_win and api.nvim_win_is_valid(P.prev_win) then
     api.nvim_win_call(P.prev_win, function()
-      local n = api.nvim_buf_line_count(P.prev_buf)
-      local cur = api.nvim_win_get_cursor(P.prev_win)[1]
-      pcall(api.nvim_win_set_cursor, P.prev_win, { math.min(math.max(cur + delta, 1), n), 0 })
+      -- Scroll the view (CTRL-E / CTRL-Y), not the cursor: with 'scrolloff' a cursor
+      -- move shows nothing until it gets near the window edge.
+      pcall(vim.cmd, ('normal! %d%s'):format(math.abs(delta), delta > 0 and '\5' or '\25'))
     end)
   end
 end
@@ -263,10 +291,17 @@ local function wrap_items(list)
 end
 
 function M.open(opts)
-  close()
+  -- A picker replaced before it resolved still owes its caller an answer
+  -- (vim.ui.select must always get on_choice).
+  local superseded = P and P.on_cancel
+  close(true)
+  if superseded then vim.schedule(superseded) end
+  local origin = api.nvim_get_current_win()
   P = {
+    origin_win = origin, origin_buf = api.nvim_win_get_buf(origin),
+    origin_cur = api.nvim_win_get_cursor(origin),
     query = '', sel = 1, matches = {}, items = {}, title = opts.title or 'Pick',
-    hints = opts.hints or (opts.preview and ' ↵ open · ^n/^p · ^u/^d preview · esc ' or ' ↵ open · ^n/^p · esc '),
+    hints = opts.hints or (opts.preview and ' ↵ open · ^n/^p · ^f/^b preview · esc ' or ' ↵ open · ^n/^p · esc '),
     preview = opts.preview, on_select = opts.on_select, on_cancel = opts.on_cancel,
     dynamic = opts.dynamic,
     prompt_buf = scratch(), list_buf = scratch(),
@@ -288,8 +323,27 @@ function M.open(opts)
   map({ 'i', 'n' }, '<C-p>',  function() move(-1) end, o)
   map({ 'i', 'n' }, '<C-j>',  function() move(1)  end, o)
   map({ 'i', 'n' }, '<C-k>',  function() move(-1) end, o)
-  map({ 'i', 'n' }, '<C-d>',  function() scroll_preview(10)  end, o)
-  map({ 'i', 'n' }, '<C-u>',  function() scroll_preview(-10) end, o)
+  map({ 'i', 'n' }, '<C-f>',  function() scroll_preview(10)  end, o)
+  map({ 'i', 'n' }, '<C-b>',  function() scroll_preview(-10) end, o)
+
+  -- Mouse: a click on a result row selects it (double-click opens it); a click
+  -- outside the picker dismisses it instead of leaving the floats behind.
+  local function click(open)
+    if not P then return end
+    local m = fn.getmousepos()
+    if m.winid == P.list_win then
+      if m.line >= 1 and m.line <= math.min(#P.matches, MAX_ROWS) then
+        move(m.line - P.sel)
+        if open then accept() end
+      end
+    elseif m.winid ~= P.prompt_win and m.winid ~= P.prev_win then
+      cancel()
+    end
+  end
+  map({ 'i', 'n' }, '<LeftMouse>',   function() click(false) end, o)
+  map({ 'i', 'n' }, '<2-LeftMouse>', function() click(true)  end, o)
+  map({ 'i', 'n' }, '<LeftDrag>',    '<Nop>', o)
+  map({ 'i', 'n' }, '<LeftRelease>', '<Nop>', o)
 
   -- Extra per-key actions: run fn(item) after closing the picker.
   for key, fn2 in pairs(opts.actions or {}) do
@@ -308,6 +362,17 @@ function M.open(opts)
     pattern = tostring(P.prompt_win), once = true,
     callback = function() if P then cancel() end end,
   })
+  -- Focus left the prompt some other way (<C-w> commands, another window grabbing
+  -- focus): without this the floats stay up with Insert mode live in the user's file.
+  local self = P
+  api.nvim_create_autocmd('WinLeave', {
+    buffer = P.prompt_buf,
+    callback = function()
+      vim.schedule(function()
+        if P == self and api.nvim_get_current_win() ~= P.prompt_win then cancel() end
+      end)
+    end,
+  })
 
   api.nvim_set_current_win(P.prompt_win)
   vim.cmd 'startinsert'
@@ -318,8 +383,10 @@ function M.open(opts)
   end
 
   -- Prompt indicator (inline virt text, so it isn't part of the query).
+  -- right_gravity=false: otherwise text typed at column 0 pushes the mark along
+  -- and the icon ends up after the query.
   pcall(api.nvim_buf_set_extmark, P.prompt_buf, PNS, 0, 0,
-    { virt_text = { { '❯ ', 'CSPickerPromptIcon' } }, virt_text_pos = 'inline' })
+    { virt_text = { { '❯ ', 'CSPickerPromptIcon' } }, virt_text_pos = 'inline', right_gravity = false })
 
   if opts.items then
     P.items = wrap_items(opts.items)
@@ -354,12 +421,28 @@ local function edit_file(path, lnum, col)
   end
 end
 
+local PREVIEW_LINES = 500
+
 local function preview_file(item)
   local path = item.path
   if not path or fn.filereadable(path) == 0 then return { lines = { '— no preview —' } } end
-  local ok, lines = pcall(fn.readfile, path, '', 500)
+  -- Show a window of PREVIEW_LINES around the hit, so a match deep in the file is
+  -- actually in the preview (and highlighted on its own line, not on the last one read).
+  local lnum, want = item.lnum, PREVIEW_LINES
+  if lnum and lnum > PREVIEW_LINES / 2 then want = lnum + PREVIEW_LINES / 2 end
+  local ok, lines = pcall(fn.readfile, path, '', want)
   if not ok then return { lines = { '— unreadable —' } } end
-  return { lines = lines, ft = vim.filetype.match { filename = path } or '', lnum = item.lnum }
+  -- readfile() turns NUL into a newline, which nvim_buf_set_lines rejects.
+  for _, l in ipairs(lines) do
+    if l:find('\n', 1, true) then return { lines = { '— binary file —' } } end
+  end
+  local first = 1
+  if #lines > PREVIEW_LINES then
+    first = #lines - PREVIEW_LINES + 1
+    lines = vim.list_slice(lines, first)
+  end
+  return { lines = lines, ft = vim.filetype.match { filename = path } or '',
+    lnum = lnum and (lnum - first + 1) }
 end
 
 -- ── Built-in pickers ──────────────────────────────────────────────────────────
@@ -417,8 +500,14 @@ function M.files(opts)
   }
 end
 
+local GREP_CAP = 2000   -- hits kept; a one-letter query would otherwise buffer the whole tree
+
 function M.grep(opts)
   opts = opts or {}
+  if fn.executable 'rg' == 0 then
+    vim.notify('Live grep needs ripgrep (rg) on PATH', vim.log.levels.WARN)
+    return
+  end
   local cwd = opts.cwd or fn.getcwd()
   M.open {
     title = opts.title or 'Live Grep',
@@ -427,12 +516,25 @@ function M.grep(opts)
     on_select = function(it) edit_file(it.path, it.lnum, it.col) end,
     dynamic = function(query, cb)
       if query == '' then cb {}; return function() end end
-      local cmd = { 'rg', '--vimgrep', '--smart-case', '--color=never' }
+      local cmd = { 'rg', '--vimgrep', '--smart-case', '--color=never',
+        '--max-columns=300', '--max-columns-preview' }
       vim.list_extend(cmd, opts.rg_args or {})
       cmd[#cmd + 1] = '--'; cmd[#cmd + 1] = query
-      local obj = vim.system(cmd, { text = true, cwd = cwd }, function(res)
+      local chunks, hits, capped, obj = {}, 0, false, nil
+      obj = vim.system(cmd, {
+        text = true, cwd = cwd,
+        stdout = function(_, data)
+          if not data or capped then return end
+          chunks[#chunks + 1] = data
+          hits = hits + select(2, data:gsub('\n', ''))
+          if hits >= GREP_CAP then capped = true; pcall(function() obj:kill(15) end) end
+        end,
+      }, function(res)
+        local out = table.concat(chunks)
+        if capped then out = out:match '^(.*)\n' or '' end   -- the last line may be cut short
         local items = {}
-        for line in (res.stdout or ''):gmatch '[^\n]+' do
+        for line in out:gmatch '[^\n]+' do
+          if #items >= GREP_CAP then break end
           local f, l, c, t = line:match '^(.-):(%d+):(%d+):(.*)$'
           if f then
             local ic, hl = file_icon(f)
@@ -443,7 +545,16 @@ function M.grep(opts)
             }
           end
         end
-        cb(items)
+        local info
+        if capped then
+          info = { more = true }
+        elseif #items == 0 and (res.code or 0) > 1 then
+          -- rg exits 2 on a bad regex or glob; its last stderr line names the problem.
+          local msg
+          for l in (res.stderr or ''):gmatch '[^\n]+' do msg = l end
+          info = { message = msg and vim.trim(msg):gsub('^rg: ', '') or 'ripgrep failed' }
+        end
+        cb(items, info)
       end)
       return function() pcall(function() obj:kill(9) end) end
     end,
@@ -524,5 +635,7 @@ M.open_file    = edit_file
 
 -- test seam
 M._picker = function() return P end
+M._move   = move
+M._close  = function() close() end
 
 return M

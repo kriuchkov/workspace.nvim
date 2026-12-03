@@ -1,5 +1,14 @@
 local map = vim.keymap.set
 
+-- One failed clone (offline first run, a moved repo) must not abort the rest of
+-- startup: vim.pack.add raises for the whole call.
+local function pack_add(specs)
+  local ok, err = pcall(vim.pack.add, specs)
+  if not ok then
+    vim.notify('workspace: plugin install failed\n' .. tostring(err), vim.log.levels.WARN)
+  end
+end
+
 -- Readable hover/signature popups: rounded border + capped width so long doc
 -- lines wrap at ~90 cols instead of stretching across the whole editor.
 local FLOAT = { border = 'rounded', max_width = 90, max_height = 25, wrap = true }
@@ -11,7 +20,7 @@ pcall(vim.diagnostic.config, { float = { border = 'rounded', max_width = 90 } })
 
 -- ── LSP servers ───────────────────────────────────────────────────────────────
 
-vim.pack.add {
+pack_add {
   'https://github.com/neovim/nvim-lspconfig',
   'https://github.com/williamboman/mason.nvim',
   'https://github.com/williamboman/mason-lspconfig.nvim',
@@ -47,19 +56,7 @@ end)
 require('workspace.navic').setup {
   lsp       = { auto_attach = false },
   highlight = true,
-  separator = '  ',
   depth_limit = 5,
-  icons = {
-    File          = ' ', Module      = ' ', Namespace   = ' ',
-    Package       = ' ', Class       = ' ', Method      = ' ',
-    Property      = ' ', Field       = ' ', Constructor = ' ',
-    Enum          = ' ', Interface   = ' ', Function    = ' ',
-    Variable      = ' ', Constant    = ' ', String      = ' ',
-    Number        = ' ', Boolean     = '◩ ', Array      = ' ',
-    Object        = ' ', Key         = ' ', Null        = '○ ',
-    EnumMember    = ' ', Struct      = ' ', Event       = ' ',
-    Operator      = ' ', TypeParameter = ' ',
-  },
 }
 
 -- ── Goto fallbacks (global) ──────────────────────────────────────────────────
@@ -145,7 +142,7 @@ require('workspace.lsp_reflens').setup()
 
 -- ── Completion ────────────────────────────────────────────────────────────────
 
-vim.pack.add {
+pack_add {
   'https://github.com/hrsh7th/nvim-cmp',
   'https://github.com/L3MON4D3/LuaSnip',
 }
@@ -201,5 +198,5 @@ end)
 
 -- ── Autopairs ─────────────────────────────────────────────────────────────────
 
-vim.pack.add { 'https://github.com/windwp/nvim-autopairs' }
+pack_add { 'https://github.com/windwp/nvim-autopairs' }
 pcall(function() require('nvim-autopairs').setup() end)

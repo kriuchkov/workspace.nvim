@@ -1,5 +1,6 @@
--- Live keymap cheatsheet: reads the actual registered <leader> maps so it can
--- never drift from what is really bound. Grouped by the first key after <leader>.
+-- Live keymap cheatsheet: reads the actual registered <leader> maps (global and
+-- local to the buffer it was opened from, e.g. the LSP ones) so it can never drift
+-- from what is really bound. Grouped by the first key after <leader>.
 local M = {}
 
 -- Group headers keyed by the first key after <leader>. Mirrors the which-key
@@ -16,7 +17,10 @@ local function collect()
   local leader = vim.g.mapleader or '\\'
   local seen, groups = {}, {}
   for _, mode in ipairs { 'n', 'x' } do
-    for _, m in ipairs(vim.api.nvim_get_keymap(mode)) do
+    -- Buffer-local first: they shadow a global map with the same lhs.
+    local maps = vim.api.nvim_buf_get_keymap(0, mode)
+    vim.list_extend(maps, vim.api.nvim_get_keymap(mode))
+    for _, m in ipairs(maps) do
       if m.lhs:sub(1, #leader) == leader and m.desc and m.desc ~= '' then
         local suffix = vim.fn.keytrans(m.lhs:sub(#leader + 1))
         if suffix ~= '' then

@@ -8,6 +8,9 @@
 -- Once open we read the rest of the sequence with getcharstr() and run the leaf
 -- map's callback / rhs directly. Replaces folke/which-key.nvim.
 --
+-- getcharstr() returns raw keys, so 'langmap' is applied here by hand: without
+-- it a non-Latin keyboard layout could not drive the popup at all.
+--
 -- Matching is per-byte, which covers every ASCII leader suffix in this config
 -- (letters, digits, ! ? -). A continuation keyed by a termcoded special (rare)
 -- simply won't resolve and cancels — acceptable for a discoverability aid.
@@ -61,22 +64,28 @@ end
 
 -- For `prefix`, return: entries[key] = {key,label,is_group} for display,
 -- leaves[key] = the map object when prefix..key is a complete mapping,
--- and whether any continuations exist at all.
+-- and whether any (visible) continuations exist at all. Hidden maps are left out
+-- of the display only: they stay in `leaves`, so they can still be run.
 local function collect(prefix)
   local entries, leaves, any = {}, {}, false
   local plen = #prefix
   for _, m in ipairs(normal_maps()) do
     local lhs = m.lhs
-    if #lhs > plen and lhs:sub(1, plen) == prefix and not is_hidden(lhs) then
-      any = true
+    if #lhs > plen and lhs:sub(1, plen) == prefix then
+      local hidden = is_hidden(lhs)
+      if not hidden then any = true end
       local rest = lhs:sub(plen + 1)
       local k    = rest:sub(1, 1)
       if #rest == 1 then
         if leaves[k] == nil then
           leaves[k]  = m
-          entries[k] = { key = k, is_group = false,
-            label = (m.desc and m.desc ~= '') and m.desc or (m.rhs or 'action') }
+          if not hidden then
+            entries[k] = { key = k, is_group = false,
+              label = (m.desc and m.desc ~= '') and m.desc or (m.rhs or 'action') }
+          end
         end
+      elseif hidden then
+        -- nothing to show
       elseif entries[k] == nil or entries[k].is_group then
         local gid = (prefix .. k):sub(#LEADER + 1)
         entries[k] = { key = k, is_group = true, label = GROUPS[gid] or '+…' }
@@ -109,13 +118,16 @@ local function render(prefix, entries)
     return a:lower() < b:lower()
   end)
 
+  -- Widths are display cells (labels carry '→', '…' and non-ASCII descriptions);
+  -- highlight columns below stay in bytes.
   local cells = {}
   local cellw = 0
   for _, k in ipairs(keys) do
     local e = entries[k]
     local text = string.format(' %s → %s ', keydisp(k), e.label)
-    cells[#cells + 1] = { text = text, kw = #keydisp(k), is_group = e.is_group }
-    cellw = math.max(cellw, #text)
+    local w = fn.strdisplaywidth(text)
+    cells[#cells + 1] = { text = text, w = w, kw = #keydisp(k), is_group = e.is_group }
+    cellw = math.max(cellw, w)
   end
   cellw = cellw + 1
 
@@ -131,7 +143,7 @@ local function render(prefix, entries)
       local idx = (r - 1) * cols + c
       local cell = cells[idx]
       if cell then
-        local padded = cell.text .. string.rep(' ', cellw - #cell.text)
+        local padded = cell.text .. string.rep(' ', cellw - cell.w)
         -- key highlight spans " " + key glyph
         marks[#marks + 1] = { row = r - 1, s = col + 1, e = col + 1 + cell.kw,
           hl = cell.is_group and 'CSWkGroup' or 'CSWkKey' }
@@ -175,12 +187,36 @@ end
 local function exec(m)
   close_pop()
   if m.callback then
-    vim.schedule(function() pcall(m.callback) end)
+    vim.schedule(function()
+      local ok, err = pcall(m.callback)
+      if not ok then vim.notify(tostring(err), vim.log.levels.ERROR) end
+    end)
   elseif m.rhs and m.rhs ~= '' then
     local keys = api.nvim_replace_termcodes(m.rhs, true, true, true)
     local mode = (m.noremap == 1) and 'n' or 'm'
     vim.schedule(function() api.nvim_feedkeys(keys, mode, false) end)
   end
+end
+
+-- 'langmap' as a from → to table. Items are either "from;to" strings of equal
+-- length or a run of from/to pairs; cached per option value.
+local lm_src, lm_tbl
+local function langmap()
+  local src = vim.o.langmap
+  if src ~= lm_src then
+    lm_src, lm_tbl = src, {}
+    for _, item in ipairs(vim.split(src, ',', { plain = true, trimempty = true })) do
+      local from, to = item:match '^(.-);(.*)$'
+      if from then
+        local f, t = fn.split(from, [[\zs]]), fn.split(to, [[\zs]])
+        for i, c in ipairs(f) do if t[i] then lm_tbl[c] = t[i] end end
+      else
+        local chars = fn.split(item, [[\zs]])
+        for i = 1, #chars - 1, 2 do lm_tbl[chars[i]] = chars[i + 1] end
+      end
+    end
+  end
+  return lm_tbl
 end
 
 -- Open the popup for `<leader>` and walk the tree as keys are pressed.
@@ -189,10 +225,15 @@ function M.open(prefix)
   while true do
     local entries, leaves, any = collect(prefix)
     if not any then close_pop(); return end
-    render(prefix, entries)
-    vim.cmd 'redraw'
+    -- Keys already typed ahead (a dead end like <leader>z, or a quick continuation)
+    -- are consumed without drawing: no popup flash for a sequence that is not paused.
+    if fn.getchar(1) == 0 then
+      render(prefix, entries)
+      vim.cmd 'redraw'
+    end
     local ok, ch = pcall(fn.getcharstr)
     if not ok or ch == ESC or ch == CTRL_C then close_pop(); return end
+    if not (leaves[ch] or entries[ch]) then ch = langmap()[ch] or ch end
     if ch == '\8' or ch == '\127' then
       -- Backspace: step up one level; at the root it closes.
       if #prefix > #LEADER then prefix = prefix:sub(1, #prefix - 1) else close_pop(); return end
@@ -229,5 +270,6 @@ end
 
 -- test seam
 M._collect = collect
+M._langmap = langmap
 
 return M

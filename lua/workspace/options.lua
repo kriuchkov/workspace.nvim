@@ -52,7 +52,7 @@ o.scrolloff = 10
 o.sidescrolloff = 8
 o.wrap = false
 o.updatetime  = 600   -- CursorHold delay (LSP doc-highlight + reference lens) — higher = fewer triggers
-o.timeoutlen  = 150   -- fast leader key in normal mode
+o.timeoutlen  = 400   -- long enough that gd/gr/]f and friends are not abandoned mid-sequence
 o.ttimeoutlen = 10    -- instant terminal escape codes (arrow keys, etc.)
 o.undofile = true
 o.swapfile = false  -- no swap files; undofile already handles crash recovery
@@ -84,15 +84,12 @@ vim.api.nvim_create_autocmd({ 'FocusLost', 'BufLeave' }, {
 })
 
 -- Terminal: prevent scrolloff drift and resize artifacts in TUI apps.
--- Also raise timeoutlen while in terminal mode so <Esc><Esc> is comfortable
--- to press (timeoutlen=150 is fine for normal mode but too fast for double-Esc).
 vim.api.nvim_create_autocmd({ 'TermOpen', 'TermEnter' }, {
   callback = function()
     vim.wo.scrolloff = 0
     vim.wo.number = false
     vim.wo.relativenumber = false
     vim.wo.signcolumn = 'no'
-    vim.opt.timeoutlen = 300
     -- Raise the key-code timeout so an Esc-prefixed Alt (iTerm2/Terminal.app
     -- send Alt+key as <Esc>key) assembles into <M-key> before Esc is forwarded
     -- to the terminal — lets <A-N> tab-switching work from inside Claude.
@@ -102,7 +99,7 @@ vim.api.nvim_create_autocmd({ 'TermOpen', 'TermEnter' }, {
 
 vim.api.nvim_create_autocmd('TermLeave', {
   callback = function()
-    vim.opt.timeoutlen = 150
+    vim.opt.timeoutlen = 400
     vim.opt.ttimeoutlen = 10
   end,
 })
