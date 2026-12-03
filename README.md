@@ -1,115 +1,94 @@
-# workspace.nvim
+<p align="center">
+  <img src="docs/logo.png" width="112" height="112" alt="" />
+</p>
 
-### Neovim, rebuilt as a multi-repo **workspace** IDE.
+<h1 align="center">workspace.nvim</h1>
 
-Not a plugin pack — an **environment** built around real workspaces: many repos under one root, an active-repo context that Git, the tree, find, and tasks all follow, named layout snapshots you switch in a keystroke, and a fixed region shell so the editor never splits by accident. The tabline, tree, statusline, source-control panel, markdown preview, and the dark/light theme are all plain, forkable Lua — **no lazy.nvim, no neo-tree, no lualine, no external colorscheme.** Built on `vim.pack` (Neovim 0.12).
+<p align="center">
+  Neovim, rebuilt as a multi-repo workspace IDE.<br />
+  Many repos, one active context — and layouts you switch in a keystroke.
+</p>
 
-Optional, headless **Claude Code helpers** (commit messages, review, PR text, generate, fix) are included but never in the way — they shell out to the official `claude` CLI only when you invoke them.
+<p align="center">
+  <a href="https://github.com/kriuchkov/workspace.nvim/releases">
+    <img src="https://img.shields.io/github/v/release/kriuchkov/workspace.nvim?style=flat-square" alt="Release" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License: MIT" />
+  </a>
+  <a href="https://github.com/kriuchkov/workspace.nvim/actions/workflows/check.yml">
+    <img src="https://github.com/kriuchkov/workspace.nvim/actions/workflows/check.yml/badge.svg?branch=master" alt="Check" />
+  </a>
+  <a href="#requirements">
+    <img src="https://img.shields.io/badge/Neovim-0.12%2B-57A143?style=flat-square&logo=neovim&logoColor=white" alt="Neovim 0.12 or newer" />
+  </a>
+  <a href="#install">
+    <img src="https://img.shields.io/badge/plugins-vim.pack-1450C8?style=flat-square" alt="Plugins via vim.pack, no lazy.nvim" />
+  </a>
+  <img src="https://img.shields.io/badge/Lua-2C2D72?style=flat-square&logo=lua&logoColor=white" alt="Written in Lua" />
+</p>
+
+<p align="center">
+  <a href="#highlights"><strong>Highlights</strong></a>
+  <span>&nbsp;•&nbsp;</span>
+  <a href="#getting-started"><strong>Getting started</strong></a>
+  <span>&nbsp;•&nbsp;</span>
+  <a href="#features"><strong>Features</strong></a>
+  <span>&nbsp;•&nbsp;</span>
+  <a href="#keymaps"><strong>Keymaps</strong></a>
+  <br />
+  <a href="#customization"><strong>Customization</strong></a>
+  <span>&nbsp;•&nbsp;</span>
+  <a href="#architecture"><strong>Architecture</strong></a>
+  <span>&nbsp;•&nbsp;</span>
+  <a href="#license"><strong>License</strong></a>
+</p>
+
+**workspace.nvim** is a Neovim distribution built around real workspaces: many repos under one root, one active repo that Git, the tree, search and tasks follow, and named layout snapshots you switch between in a keystroke. The interface — tabline, file tree, statusline, source control, markdown preview, theme — is plain, forkable Lua built on Neovim 0.12's `vim.pack`.
+
+Optional **Claude Code helpers** (commit messages, review, PR text, generate, fix) call the official `claude` CLI, and only when you ask.
 
 ![workspace demo](docs/demo.gif)
 
-```
-top bar  ┃ tabs (buffer groups)
-─────────╂───────────────────────────────
- left    ┃                        ┃ right
- activity┃      center            ┃ outline
- bar +   ┃   (the one content     ┃  / TOC
- panels  ┃    window)             ┃
-─────────╂───────────────────────────────
- status  ┃ mode · repo · git · diagnostics · position
-```
+## Highlights
 
-> **One region layout.** Everything opens in a single center window — files and buffers — so the editor never splits by accident.
+- **Workspaces, not just sessions.** Save the layout, open files, buffer groups and active repo under a name and switch projects in one keypress. A manifest (`.workspace/workspace.json`) groups many repos under one root.
+- **One region layout.** The editor never splits by accident: every file opens in the single center window.
 
-## Try it in 60 seconds
+  ```
+  top bar  ┃ tabs (buffer groups)
+  ─────────╂───────────────────────────────
+   left    ┃                        ┃ right
+   activity┃      center            ┃ outline
+   bar +   ┃   (the one content     ┃  / TOC
+   panels  ┃    window)             ┃
+  ─────────╂───────────────────────────────
+   status  ┃ mode · repo · git · diagnostics · position
+  ```
+- **You own every pixel.** No lazy.nvim, neo-tree, lualine, telescope, which-key or external colorscheme — the UI is readable Lua you can fork.
+- **Fast by default.** Lua is byte-compiled through `vim.loader`; the debugger, test runner and completion load on first use; Git status runs off the main loop, so the editor never waits on it.
+- **AI when you ask, invisible otherwise.** The helpers stream answers live, show tool activity, report cost and turns, and can be cancelled (`<leader>cx`).
 
-```bash
-git clone https://github.com/kriuchkov/workspace.nvim
-cd workspace.nvim
-scripts/demo.sh go       # or: rust  — opens a real project in workspace
-```
+## Getting started
 
-The GIF above is the [`orbit`](demo/workspace) demo: a real multi-repo workspace (Go + Rust services, a shared package, a frontend, deploy). Two smaller single-repo [demos](demo) (Go & Rust) come with tasks, tests and a `CLAUDE.md` — poke at LSP, the test runner, markdown preview, the theme toggle, and the AI helpers immediately. See [demo/README.md](demo/README.md) for the guided tour.
+### Requirements
 
-## Why workspace?
+- **Neovim ≥ 0.12** and Git
+- A **Nerd Font** in the terminal
+- Recommended: `ripgrep` (live grep), `lazygit`, `jq` (JSON formatting)
+- A terminal that reports its background (OSC 11) for automatic dark/light; otherwise toggle with `<leader>ub`
+- Optional: the **`claude` CLI**, installed and logged in, for the AI helpers
 
-**Workspaces are real.** Save a named snapshot of your layout, open files, and buffer groups; switch projects in one keypress and come back exactly where you left off. A workspace can span many repos under one root — a **multi-repo manifest** names them, and one is always the **active repo** that Git, the tree, find, and the task runner follow.
-
-**A real region layout.** One fixed shell: **top bar** (tabs) · **left / center / right** (activity bar + panels, the single content window, outline/TOC) · **status bar**. Every file and buffer opens in the one center window — nothing splits the editor by accident.
-
-**You own every pixel.** No barbar, no neo-tree, no lualine, no external colorscheme. The tabline, file tree, statusline, winbar, markdown preview, and the dark+light theme are all plain Lua — readable, forkable, and fast.
-
-**Zero plugin-manager overhead.** Uses `vim.pack`, the package manager built into Neovim 0.12. No lazy.nvim bootstrap, no startup-time tax.
-
-**AI when you want it, invisible when you don't.** The optional helpers speak Claude Code's structured `stream-json` protocol, so answers stream in live, tool activity is visible, and you see exact cost and turn counts per run — and can cancel a long job (`<leader>cx`). Nothing runs unless you ask.
-
----
-
-## Features
-
-### Workspace (multi-repo)
-- Named workspaces with full persistence: layout, open files, buffer groups, active repo
-- Multi-repo manifest (`.workspace/workspace.json`) with an **active repo**; Git, tree, find and tasks are all repo-aware
-- Repos overview + repo info card; per-repo terminal in the active repo's cwd
-- Home screen on bare `nvim` — workspace list with git branches and recent files
-- Project templates — scaffold Go / TypeScript / Python / Rust / Lua plugin with `tasks.json`
-
-### Editor & UI
-- **Own dark + light theme** that follows the terminal — Neovim's OSC 11 detection and OS light/dark notifications switch it live; toggle with `<leader>ub`
-- **Region shell** — top tabs / left+right panels / center content / status bar
-- **Chrome-style buffer groups** — coloured, collapsible, persistent per directory
-- **Markdown preview** (in-buffer, no plugins) — headings, tables aligned to the widest cell, `<details>/<summary>` folds, GitHub callouts, task lists, TOC panel, link navigation, zen/focus reading mode
-- Custom **file tree** — repo roots, git status icons, gitignore dimming, diagnostic badges, create/move/rename/delete with open-buffer sync
-- **Activity bar** (VS Code-style) — Explorer, Search, Git, Outline, Diagnostics, Tasks and more; press `?` to reveal each icon's hotkey
-- **Fuzzy finder** (no telescope) — files, live grep, buffers, recent, help, all with a preview pane; fuzzy ranking via Neovim's built-in `matchfuzzypos`, async via `vim.system`; also backs `vim.ui.select`
-- **JSON tools** — `<leader>=` pretty-formats a buffer via `jq`; `<leader>uj` shows it pretty read-only (file untouched)
-- **Keymap cheatsheet** (`<leader>?`) built from your live `<leader>` maps, plus a native **which-key** popup (pause on `<leader>`, no plugin)
-- **Directory dashboard** (replaces netrw), **LSP outline** panel, **winbar** breadcrumb, **notifications** center, per-workspace **quick marks**, **command palette**
-
-### Git
-- **Multi-repo source control** — a VS Code-style panel: every workspace repo with its branch and dirty/ahead/behind, nested under group dirs like the tree; pick one and its staging view (stage/unstage, diff, commit, push) opens in the center window; `F` fast-forward-pulls every repo at once
-- Git status icons in the file tree; gitsigns inline hunks; Lazygit
-
-### Development
-- **Task runner** (`tasks.json` / `.tasks.lua`) — runs in the active repo, with a **pass/fail winbar banner** (green ✓ / red ✗ by exit code) and coloured output; test runner UI with a results panel
-- **Scoped live grep** — ripgrep regex plus on-the-fly `--glob` scoping to a file type or a single service (`*.go`, `!*_test.go`, `services/vega/**`), no extra plugins
-- LSP, Treesitter, nvim-cmp, DAP — the modern stack via `vim.pack`
-
-### AI helpers (optional, via Claude Code)
-Headless, on-demand — each runs `claude --print --output-format stream-json` and returns to the editor. No terminal, no background sessions.
-- **Commit messages** — conventional commits from the staged diff (`<leader>gc`)
-- **Code review** — findings as a float + quickfix list with line numbers (`<leader>cgr`)
-- **PR description** — title + body from commits and the diff vs the base branch (`<leader>cgp`)
-- **Generate** — tests, docs, code at cursor, multi-file compose (auto-detects Go / Rust / Python / JS)
-- **Inline editing** — select, describe the change, preview the diff, apply (`<leader>cge`)
-- **Fix / explain** — fix the diagnostic under the cursor (`<leader>cf`), explain code (`<leader>ck`)
-- **Commands** — run your `.claude/commands/*.md` with their argument prompts (`<leader>cC`)
-- **Structured runner** — tokens stream live, tool activity shown, exact cost / turn count, cancel anytime (`<leader>cx`)
-
-> **On Claude Code.** These helpers are a thin **frontend for [Claude Code](https://www.anthropic.com/claude-code)**: they shell out to the official `claude` binary you already have installed and logged in, using documented flags (`--print`, `--output-format stream-json`) and your existing `~/.claude` config, `CLAUDE.md`, MCP servers and permission mode. No API keys, nothing reverse-engineered — every AI action stays within [Claude Code's Terms of Use](https://www.anthropic.com/legal/consumer-terms). They are entirely optional; `workspace` is a full editor without them.
-
----
-
-## Requirements
-
-- **Neovim ≥ 0.12** (vim.pack required)
-- **A Nerd Font** in your terminal (icons)
-- Git in `$PATH`
-- A terminal that reports its background (OSC 11) for automatic dark/light — otherwise use `<leader>ub`
-- *Optional:* the **`claude` CLI** installed and authenticated (`claude --version`), only for the AI helpers
-
----
-
-## Installation
+### Install
 
 ```bash
 git clone https://github.com/kriuchkov/workspace.nvim ~/.config/nvim
 nvim
 ```
 
-Plugins install automatically on first launch via `vim.pack`.
+Plugins install on the first launch through `vim.pack`.
 
-### Development (separate config)
+To keep your current config, install it under its own name instead:
 
 ```bash
 git clone https://github.com/kriuchkov/workspace.nvim ~/workspace.nvim
@@ -117,159 +96,275 @@ ln -s ~/workspace.nvim ~/.config/workspace
 NVIM_APPNAME=workspace nvim
 ```
 
+### Try a demo
+
+```bash
+scripts/demo.sh          # the multi-repo "orbit" workspace from the GIF
+scripts/demo.sh go       # or: rust — a single repo with tasks and tests
+```
+
+The demo is copied to a throwaway directory first. See [demo/README.md](demo/README.md) for a guided tour.
+
 ### Verify
 
 ```bash
-bash scripts/check.sh        # syntax + module load + unit tests
+bash scripts/check.sh    # syntax, module load and unit tests (also runs in CI)
 ```
 
-```
-:checkhealth workspace       # inside Neovim (or :WorkspaceHealth)
-```
+Inside Neovim: `:checkhealth workspace` (or `:WorkspaceHealth`).
 
----
+## Features
+
+**Workspaces**
+- Named workspaces: layout, open files, buffer groups and the active repo, restored on a bare `nvim`
+- Multi-repo manifest with an active repo; Git, tree, search, tasks and terminals follow it
+- Home screen with every workspace, its branch and recent files; repos overview with branches and dirty state
+- Project templates: Go service, TypeScript / Node, Python, Rust, Neovim plugin (Lua)
+
+**Editor & UI**
+- Dark and light theme that follows the terminal and the OS appearance
+- Chrome-style tab groups: coloured, collapsible, pinned, saved per directory
+- File tree with repo roots, git status, gitignore dimming, diagnostic badges and file operations that keep open buffers in sync
+- VS Code-style activity bar: Explorer, Search, Git, Outline, Diagnostics, Buffers, Tests, TODO, Marks, Tasks
+- Fuzzy finder (files, grep, buffers, recent, help, symbols) with preview; it also backs `vim.ui.select`
+- Markdown preview in the buffer: aligned tables, callouts, task lists, `<details>` folds, TOC panel, link navigation, focus mode
+- Native which-key popup, a live keymap cheatsheet and a command palette
+- Winbar breadcrumbs, LSP outline, notification toasts with history, quick marks, zen mode, a directory dashboard instead of netrw
+
+**Git**
+- Source control panel for every repo in the workspace: branch, dirty / ahead / behind, stage, commit, push; `F` fast-forwards all repos
+- Side-by-side diff, file history and repo log in the center window
+- Inline hunks and blame (gitsigns) and lazygit
+
+**Development**
+- LSP (servers installed with Mason), Treesitter, completion, DAP and neotest
+- Task runner from `tasks.json` or `.tasks.lua` in the active repo, with a pass/fail banner
+- Live grep scoped by glob (`*.go`, `!*_test.go`, `services/vega/**`) or to the active repo
+- Project-wide search and replace, a TODO list, clipboard history, JSON formatting
+
+**AI helpers (optional)**
+- Commit messages from the staged diff, code review into the quickfix list, PR descriptions
+- Generate tests, docs or code at the cursor; edit a selection with a diff preview; multi-file compose
+- Fix the diagnostic under the cursor, explain code, run your `.claude/commands/*.md`
+
+> These helpers are a thin frontend for [Claude Code](https://www.anthropic.com/claude-code): they run the official `claude` binary with documented flags (`--print`, `--output-format stream-json`) and your existing `~/.claude` config, `CLAUDE.md`, MCP servers and permission mode. No API keys and nothing reverse-engineered — usage stays within [Claude Code's Terms of Use](https://www.anthropic.com/legal/consumer-terms). The editor is complete without them.
 
 ## Keymaps
 
-`<leader>` is `Space`.
-
-### Workspace
+`<leader>` is `Space`. Pause after `<leader>` for the which-key popup, or press `<leader>?` for a cheatsheet built from the maps that are actually defined.
 
 | Key | Action |
 |-----|--------|
-| `<leader>wS` | Save workspace |
-| `<leader>ws` | Switch workspace |
-| `<leader>wl` | List workspaces |
+| `<leader>e` / `\` | Sidebar / file tree |
+| `<leader>ff` / `<leader>fg` | Find files / live grep |
+| `<leader>fr` / `<leader>fb` | Recent files / buffers |
+| `<leader>P` | Command palette |
+| `<leader>ws` / `<leader>wS` | Switch / save workspace |
+| `<leader>gG` | Source control panel |
+| `gd` / `gr` / `K` | Definition / references / hover |
+| `<leader>la` / `<leader>ln` | Code action / rename |
+| `<leader>xx` | Diagnostics panel |
+| `<A-,>` / `<A-.>` | Previous / next tab |
+| `<leader>R` | Run a task |
+| `<F5>` | Start / continue debugging |
+| `<leader>mp` | Markdown preview |
+
+<details>
+<summary><strong>Workspace</strong></summary>
+
+| Key | Action |
+|-----|--------|
+| `<leader>wS` / `<leader>ws` | Save / switch workspace |
+| `<leader>wl` / `<leader>wd` | List / delete workspaces |
+| `<leader>wh` | Home screen |
 | `<leader>wp` | Repos overview (`:WorkspaceRepos`) |
-| `:WorkspaceInit` | Write a `.workspace/workspace.json` manifest for the scanned repos |
+| `<leader>wt` | New project from a template |
 | `<leader>wT` | Terminal in the active repo |
-| `<leader>wt` | New project from template |
+| `<leader>ww1` … `<leader>ww3` | Workspace terminals 1–3 |
+| `:WorkspaceInit` | Write a `.workspace/workspace.json` for the repos found |
 
-### Git
+</details>
+
+<details>
+<summary><strong>Find & search</strong></summary>
 
 | Key | Action |
 |-----|--------|
-| `<leader>gg` | Lazygit |
-| `<leader>gc` | Generate commit message from staged diff |
-| `<leader>gs` / `<leader>gS` | Stage hunk / stage buffer |
-| `<leader>gr` / `<leader>gR` | Reset hunk / reset buffer |
-| `<leader>gp` / `<leader>gu` | Preview hunk / undo stage |
-| `<leader>gd` / `<leader>gD` | Diff index / close diff |
+| `<leader>ff` / `<leader>fF` | Find files / in the active repo |
+| `<leader>fg` / `<leader>fR` / `<leader>fG` | Live grep / in the active repo / scoped by glob |
+| `<leader>fr` / `<leader>fb` / `<leader>fh` | Recent files / buffers / help |
+| `<leader>fs` | Functions and types in this file |
+| `<leader>ft` / `<leader>fy` | TODOs / clipboard history |
+| `<leader>sr` / `<leader>sR` | Search and replace the word or selection / anything |
+| `<C-f>` / `<C-b>` · `<C-u>` | In a picker: scroll the preview · clear the query |
+
+</details>
+
+<details>
+<summary><strong>Panels & navigation</strong></summary>
+
+| Key | Action |
+|-----|--------|
+| `\` | File tree |
+| `<leader>e` / `<leader>E` | Toggle / focus the activity bar |
+| `<leader>xx` / `<leader>xb` | Diagnostics panel / this buffer's diagnostics |
+| `<leader>xd` | Diagnostic under the cursor |
+| `<leader>xs` / `<leader>xo` | Symbols panel / outline |
+| `<leader>xt` / `<leader>xq` / `<leader>xL` | TODO / quickfix / location list |
+| `]d` `[d` · `]f` `[f` · `]t` `[t` | Next / previous diagnostic · function · TODO |
+| `<leader>m1`…`5` / `<leader>j1`…`5` / `<leader>M` | Set / jump to a quick mark / marks panel |
+| `<leader>N` | Notification history |
+| `<leader>z` | Zen / reading mode |
+| `<leader>ub` / `<leader>uw` | Dark / light theme · word wrap |
+
+</details>
+
+<details>
+<summary><strong>LSP</strong></summary>
+
+| Key | Action |
+|-----|--------|
+| `gd` / `gD` / `gi` / `gr` | Definition / declaration / implementation / references |
+| `K` · `<C-k>` (insert) | Hover · signature help |
+| `<leader>la` / `<leader>ln` / `<leader>lf` | Code action / rename / format |
+| `<leader>lr` / `<leader>xl` | Usages / references list |
+| `<leader>lt` / `<leader>lw` | Type definition / workspace symbols |
+| `<leader>li` | Toggle inlay hints |
+| `<leader>lm` / `<leader>lu` | Methods of the type / usages lens |
+| `]R` / `[R` | Next / previous reference of the symbol |
+
+</details>
+
+<details>
+<summary><strong>Git</strong></summary>
+
+| Key | Action |
+|-----|--------|
+| `<leader>gG` / `<leader>gg` | Source control panel / lazygit |
+| `<leader>gd` / `<leader>gD` | Side-by-side diff of this file / close it |
 | `<leader>gh` / `<leader>gl` | File history / repo log |
-| `<leader>gB` | Blame file |
+| `]h` / `[h` | Next / previous hunk |
+| `<leader>gs` / `<leader>gS` / `<leader>gu` | Stage hunk / stage buffer / undo stage |
+| `<leader>gr` / `<leader>gR` | Reset hunk / reset buffer |
+| `<leader>gp` · `<leader>gi` / `<leader>gI` | Preview hunk · diff against index / `HEAD~` |
+| `<leader>gb` / `<leader>gB` | Blame line / file |
+| `<leader>gtb` / `<leader>gtd` | Toggle line blame / deleted lines |
+| `<leader>gc` | Commit message from the staged diff (Claude) |
 
-### AI helpers (optional)
+</details>
+
+<details>
+<summary><strong>Tabs</strong></summary>
 
 | Key | Action |
 |-----|--------|
-| `<leader>ck` | Explain code |
-| `<leader>cf` | Fix diagnostic under cursor |
-| `<leader>cge` | Edit selection (visual) |
-| `<leader>cgc` | Generate at cursor |
-| `<leader>cgd` | Generate docs |
-| `<leader>cgm` | Multi-file compose |
-| `<leader>cgt` | Generate tests (file / selection) |
-| `<leader>cgr` | Review (file / selection) |
-| `<leader>cgp` | Generate PR description |
+| `<A-,>` / `<A-.>` · `<A-1>`…`<A-9>` | Previous / next tab · tab by number |
+| `<A-c>` / `<A-w>` | Close / save and close the tab |
+| `<leader>1`…`9` · `<leader>11`…`99` | Jump to group N · to tab M of group N |
+| `<leader>tw` / `<leader>to` / `<leader>tx` | Close tab / others / all but pinned |
+| `<leader>th` / `<leader>tl` | Close tabs to the left / right |
+| `<leader>t,` / `<leader>t.` / `<leader>tp` | Move left / right · pin |
+| `<leader>tg` / `<leader>tG` / `<leader>tq` | Add to / remove from a group · close the group |
+| `<leader>tr` / `<leader>tc` / `<leader>tR` | Rename / recolour the group · rename the tab |
+| `<leader>tt` / `<leader>tT` / `<leader>tA` | Collapse group / pick a group to collapse / auto-group by repo |
+
+</details>
+
+<details>
+<summary><strong>Markdown</strong></summary>
+
+| Key | Action |
+|-----|--------|
+| `<leader>mp` / `<leader>mt` | Preview / TOC panel |
+| `<leader>mf` | Focus the current section |
+| `]]` / `[[` · `]l` / `[l` | Next / previous heading · link |
+| `<CR>` / `gx` | Follow the link (`#anchor`, URL or file) |
+
+</details>
+
+<details>
+<summary><strong>Tasks, tests & debugging</strong></summary>
+
+| Key | Action |
+|-----|--------|
+| `<leader>R` | Pick and run a task |
+| `<leader>rb` / `<leader>rt` / `<leader>rl` / `<leader>rx` | Task: build / test / lint / run |
+| `<leader>rr` / `<leader>rR` / `<leader>rd` | Test: nearest / file / debug nearest |
+| `<leader>ru` / `<leader>rs` | Run tests with the results panel / summary |
+| `<leader>ro` / `<leader>rp` | Test output / output panel |
+| `]r` / `[r` | Next / previous failed test |
+| `<F5>` · `<F10>` / `<F11>` / `<F12>` | Continue · step over / into / out |
+| `<leader>db` / `<leader>dB` / `<leader>dx` | Breakpoint / conditional / clear all |
+| `<leader>dc` / `<leader>do` / `<leader>di` / `<leader>dO` | Continue / over / into / out |
+| `<leader>dl` / `<leader>dq` | Run last / terminate |
+| `<leader>du` / `<leader>dr` / `<leader>de` | Debug UI / REPL / evaluate |
+
+</details>
+
+<details>
+<summary><strong>AI helpers</strong></summary>
+
+| Key | Action |
+|-----|--------|
+| `<leader>ck` | Explain code (normal or visual) |
+| `<leader>cf` | Fix the diagnostic under the cursor |
+| `<leader>cge` | Edit the selection (visual) |
+| `<leader>cgc` / `<leader>cgd` | Generate at the cursor / docs |
+| `<leader>cgt` / `<leader>cgr` | Tests / review — file, or the selection |
+| `<leader>cgm` / `<leader>cgp` | Multi-file compose / PR description |
 | `<leader>c!` | Shell command → Claude |
 | `<leader>cC` | Run a `.claude/commands/*.md` command |
-| `<leader>cm` | Open / create `CLAUDE.md` |
-| `<leader>cx` | Cancel running headless Claude jobs (`:ClaudeCancel`) |
-| `:ClaudeLastResult` / `:ClaudeUsage` | Last command result / runs, turns and cost this session |
+| `<leader>cm` | Open or create `CLAUDE.md` |
+| `<leader>cx` | Cancel running jobs (`:ClaudeCancel`) |
+| `:ClaudeLastResult` / `:ClaudeUsage` | Last result / runs, turns and cost this session |
 
-### Tabs (top bar)
+</details>
 
-| Key | Action |
-|-----|--------|
-| `<A-,>` / `<A-.>` | Previous / next tab |
-| `<A-1..9>` | Jump to tab by index |
-| `<A-c>` | Close tab |
-| `<A-w>` | Save & close tab |
-| `<leader>tw` / `<leader>tq` | Close current / close whole group |
-| `<leader>to` / `<leader>tx` | Close others / close all (keep pinned) |
+In JSON buffers, `<leader>=` formats the file with `jq` and `<leader>uj` shows a formatted read-only view.
 
-### Markdown
+## Customization
 
-| Key | Action |
-|-----|--------|
-| `<leader>mp` | Toggle preview |
-| `<leader>mt` | TOC panel |
-| `<leader>mf` | Focus current section |
-| `]]` / `[[` | Next / previous heading |
-| `]l` / `[l` | Next / previous link |
-| `<CR>` / `gx` | Follow link (`#anchor` / URL / file) |
+Machine-local settings go in `lua/custom/init.lua`. The directory is gitignored and loaded last, so it can override anything:
 
-### Navigation & UI
-
-| Key | Action |
-|-----|--------|
-| `\` | File tree toggle |
-| `<leader>e` / `<leader>E` | Toggle / focus the activity bar (sidebar) |
-| `<leader>ff` / `<leader>fg` / `<leader>fr` / `<leader>fb` | Find files / grep / recent / buffers |
-| `<leader>fF` | Find files in the active repo |
-| `<leader>fG` / `<leader>fR` | Live grep scoped by glob / in the active repo |
-| `<C-f>` / `<C-b>` (in a picker) | Scroll the preview; `<C-u>` clears the query |
-| `<leader>?` | Keymap cheatsheet (live `<leader>` maps, grouped) |
-| `<leader>xx` / `<leader>xs` | Diagnostics panel / Symbols (outline) panel |
-| `<leader>xd` | Diagnostic float for the current line |
-| `]R` / `[R` | Next / previous LSP reference of the symbol under the cursor |
-| `<leader>N` | Notification history (info messages also show as a toast) |
-| `<leader>xo` | Outline panel |
-| `<leader>z` | Zen / reading mode |
-| `<leader>ub` | Toggle dark / light background (`:CSThemeToggle`) |
-| `<leader>uw` | Toggle word wrap |
-| `<leader>P` | Command palette |
-
----
+```lua
+-- lua/custom/init.lua
+vim.o.scrolloff = 12
+require('workspace.lsp_reflens').config.auto = false  -- no reference lens on CursorHold
+vim.keymap.set('n', '<leader>X', '<cmd>WorkspaceGit<CR>')
+```
 
 ## Architecture
 
+<details>
+<summary>Module map</summary>
+
 ```
-lua/
-└── workspace/
-    ├── options.lua          # vim.opt settings
-    ├── keymaps.lua          # base keymaps
-    ├── health.lua           # :checkhealth workspace
-    ├── shell.lua            # region layout: the single center content window
-    ├── theme/
-    │   ├── palette.lua      # dark + light semantic palettes
-    │   └── init.lua         # applier, terminal-driven dark/light switch
-    ├── plugins/
-    │   ├── ui.lua           # theme + native which-key + icons
-    │   ├── core.lua         # native fuzzy picker, treesitter, folds
-    │   ├── lsp.lua          # LSP + cmp
-    │   ├── langs.lua        # treesitter / language extras
-    │   ├── git.lua          # gitsigns
-    │   └── debug.lua        # DAP
-    ├── claude/              # optional, headless AI helpers (no sessions)
-    │   ├── runner.lua       # stream-json runner (cancelable, cost/turns)
-    │   ├── util.lua         # spinner, floats, async run wrapper
-    │   ├── codegen.lua      # edit / generate / tests / docs
-    │   ├── git_ops.lua      # commit message / review / PR
-    │   ├── assist.lua       # explain / shell → Claude
-    │   ├── fix.lua          # fix diagnostic under cursor
-    │   └── commands.lua     # run .claude/commands/*.md
-    ├── tabline.lua          # top bar: Chrome-style buffer groups
-    ├── sidebar.lua          # left activity bar + panels
-    ├── picker.lua           # fuzzy picker (no telescope) + vim.ui.select
-    ├── whichkey.lua         # leader-hints popup (no which-key.nvim)
-    ├── filetree.lua         # file tree (no neo-tree), multi-repo aware
-    ├── statusline.lua       # statusline (no lualine)
-    ├── winbar.lua           # breadcrumb winbar
-    ├── mdpreview.lua        # in-buffer markdown preview
-    ├── mdtoc.lua            # markdown TOC panel
-    ├── zen.lua              # zen / focus reading mode
-    ├── repos.lua            # multi-repo manifest + active repo
-    ├── workspace.lua        # workspace save / load / switch
-    ├── layout.lua           # window layout persistence
-    ├── home.lua             # startup home screen
-    ├── dirdash.lua          # directory dashboard (no netrw)
-    ├── outline.lua          # LSP outline panel
-    ├── notify.lua           # notifications center
-    ├── marks.lua            # per-workspace quick marks
-    ├── palette.lua          # command palette
-    ├── git_ui.lua           # git staging UI
-    ├── tasks.lua            # task runner
-    ├── test_ui.lua          # test runner + results panel
-    └── templates.lua        # project scaffolding templates
+init.lua                     # vim.loader, then options → keymaps → plugins → AI helpers → lua/custom
+lua/workspace/
+├── options.lua / keymaps.lua / health.lua
+├── shell.lua                # region layout: the single center content window
+├── theme/                   # dark + light palettes, terminal-driven switch
+├── plugins/
+│   ├── lazy.lua             # load-on-first-use helpers (keys, commands, require)
+│   ├── ui.lua               # theme, which-key, icons
+│   ├── core.lua             # picker, treesitter, folds
+│   ├── lsp.lua              # LSP + completion (loads on first insert)
+│   ├── langs.lua            # language extras
+│   ├── git.lua              # gitsigns
+│   └── debug.lua            # DAP + neotest (load on first use)
+├── git.lua                  # async git: status cache, root/branch without a process
+├── repos.lua / workspace.lua / layout.lua   # manifest, active repo, snapshots
+├── tabline.lua / sidebar.lua / filetree.lua / statusline.lua / winbar.lua
+├── picker.lua / whichkey.lua / palette.lua / cheatsheet.lua
+├── git_ui.lua / gitdiff.lua / lazygit.lua
+├── mdpreview.lua / mdtoc.lua / zen.lua
+├── home.lua / dirdash.lua / outline.lua / notify.lua / marks.lua
+├── tasks.lua / test_ui.lua / templates.lua
+└── claude/                  # optional headless AI helpers (runner, codegen, review, fix, commands)
 ```
+
+</details>
+
+## License
+
+[MIT](LICENSE). Third-party code bundled in `lua/workspace/` keeps its own license — see [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
