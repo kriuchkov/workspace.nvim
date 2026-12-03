@@ -16,6 +16,9 @@
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License: MIT" />
   </a>
+  <a href="https://github.com/kriuchkov/workspace.nvim/actions/workflows/check.yml">
+    <img src="https://github.com/kriuchkov/workspace.nvim/actions/workflows/check.yml/badge.svg?branch=master" alt="Check" />
+  </a>
   <a href="#requirements">
     <img src="https://img.shields.io/badge/Neovim-0.12%2B-57A143?style=flat-square&logo=neovim&logoColor=white" alt="Neovim 0.12 or newer" />
   </a>
@@ -161,7 +164,7 @@ NVIM_APPNAME=workspace nvim
 ### Verify
 
 ```bash
-bash scripts/check.sh        # syntax + module load + unit tests
+bash scripts/check.sh        # syntax + module load + unit tests (also runs in CI)
 ```
 
 ```

@@ -1,0 +1,37 @@
+name: Check
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      NVIM_VERSION: v0.12.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Neovim
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/nvim.tar.gz" \
+            "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-x86_64.tar.gz"
+          tar -xzf "$RUNNER_TEMP/nvim.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch plenary.nvim (revision from nvim-pack-lock.json)
+        run: |
+          rev=$(jq -r '.plugins["plenary.nvim"].rev' nvim-pack-lock.json)
+          git clone -q https://github.com/nvim-lua/plenary.nvim "$RUNNER_TEMP/plenary.nvim"
+          git -C "$RUNNER_TEMP/plenary.nvim" checkout -q "$rev"
+
+      - name: scripts/check.sh
+        env:
+          PLENARY_DIR: ${{ runner.temp }}/plenary.nvim
+        run: |
+          nvim --version | head -1
+          bash scripts/check.sh
