@@ -7,16 +7,30 @@ local ns  = api.nvim_create_namespace('cs_home')
 
 -- ── Helpers ───────────────────────────────────────────────────────────────────
 
-local function git_branch(cwd)
+-- Branch of a workspace directory, without a process per row: read from HEAD.
+-- The odd cases (detached, …) are asked from git in the background; until the
+-- answer is in the row shows "…", then `on_late()` repaints.
+local late = {}   -- cwd -> branch answered by git ('' = none; false = still asking)
+
+local function git_branch(cwd, on_late)
   if fn.isdirectory(cwd) == 0 then return '' end
-  local b = fn.trim(fn.system(
-    'git -C ' .. fn.shellescape(cwd) .. ' branch --show-current 2>/dev/null'))
-  return vim.v.shell_error == 0 and b or ''
+  local git  = require('workspace.git')
+  local root = git.root(cwd)
+  if not root then return '' end
+  local name = git.branch(root)
+  if name then return name end
+  if late[cwd] ~= nil then return late[cwd] or '…' end
+  late[cwd] = false   -- asked; not answered yet
+  git.branch(root, function(answer)
+    late[cwd] = answer
+    on_late()
+  end)
+  return '…'
 end
 
 -- ── Build ─────────────────────────────────────────────────────────────────────
 
-local function build()
+local function build(on_late)
   local ws      = require('workspace.workspace')
   local lines   = {}
   local hls     = {}
@@ -41,7 +55,7 @@ local function build()
     add(SEP)
     for _, w in ipairs(workspaces) do
       local marker = (w.name == ws._current) and ' ✓' or '  '
-      local branch = git_branch(w.cwd)
+      local branch = git_branch(w.cwd, on_late)
       local bstr   = branch ~= '' and ('  [' .. branch .. ']') or ''
       local col2   = string.rep(' ', math.max(1, 22 - #w.name))
       local line   = '  ' .. marker .. '  ' .. w.name .. col2
@@ -78,19 +92,32 @@ end
 -- ── Open ──────────────────────────────────────────────────────────────────────
 
 function M.open()
-  local lines, hls, actions = build()
-
   local buf = api.nvim_create_buf(false, true)
   vim.bo[buf].buftype    = 'nofile'
   vim.bo[buf].bufhidden  = 'wipe'
   vim.bo[buf].filetype   = 'cs_home'
-  vim.bo[buf].modifiable = true
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].modifiable = false
 
-  for _, h in ipairs(hls) do
-    api.nvim_buf_add_highlight(buf, ns, h[4], h[1], h[2], h[3])
+  late = {}
+  local actions
+  local repaint_pending = false
+  local function paint()
+    if not api.nvim_buf_is_valid(buf) then return end
+    local lines, hls, acts = build(function()
+      -- a late branch answer; several rows may answer in one burst
+      if repaint_pending then return end
+      repaint_pending = true
+      vim.schedule(function() repaint_pending = false; paint() end)
+    end)
+    vim.bo[buf].modifiable = true
+    api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    vim.bo[buf].modifiable = false
+    api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+    for _, h in ipairs(hls) do
+      api.nvim_buf_add_highlight(buf, ns, h[4], h[1], h[2], h[3])
+    end
+    actions = acts
   end
+  paint()
 
   -- Into the center: from the tree / a panel the current window is winfixbuf.
   require('workspace.shell').open(buf)
@@ -114,13 +141,8 @@ function M.open()
   end, o)
 
   vim.keymap.set('n', 'r', function()
-    local nl, nh, na = build()
-    vim.bo[buf].modifiable = true
-    api.nvim_buf_set_lines(buf, 0, -1, false, nl)
-    vim.bo[buf].modifiable = false
-    api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-    for _, h in ipairs(nh) do api.nvim_buf_add_highlight(buf, ns, h[4], h[1], h[2], h[3]) end
-    actions = na
+    late = {}
+    paint()
   end, o)
 
   -- Not :bd — that closes the window too, and this window is the center.

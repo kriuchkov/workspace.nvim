@@ -8,25 +8,39 @@ local ns  = api.nvim_create_namespace('cs_dirdash')
 
 -- ── Data gathering ────────────────────────────────────────────────────────────
 
-local function git_info(dir)
-  local root = fn.trim(fn.system('git -C ' .. fn.shellescape(dir) .. ' rev-parse --show-toplevel 2>/dev/null'))
-  if vim.v.shell_error ~= 0 or root == '' then return nil end
-  local branch = fn.trim(fn.system('git -C ' .. fn.shellescape(dir) .. ' branch --show-current 2>/dev/null'))
-  local log1   = fn.trim(fn.system('git -C ' .. fn.shellescape(dir) .. ' log -1 --pretty=%h\\ %s 2>/dev/null'))
-  -- Array form avoids shell interpreting %<(52,trunc) as process substitution in zsh
-  local log5   = fn.system({ 'git', '-C', dir, 'log', '-5',
-                              '--pretty=format:%h  %<(52,trunc)%s  %ar' })
-  local status = fn.system('git -C ' .. fn.shellescape(dir) .. ' status --porcelain 2>/dev/null')
-  local mod, new = 0, 0
-  for line in status:gmatch('[^\n]+') do
-    if line:sub(1, 2) == '??' then new = new + 1 else mod = mod + 1 end
+-- Git facts for `dir`; nil outside a repository. Nothing here waits for git:
+-- root and branch come from the filesystem, the rest is asked in the background.
+-- A field is nil until its answer is in (drawn as "…"); `on_update()` is called
+-- each time one lands.
+local function git_info(dir, on_update, force)
+  local git  = require('workspace.git')
+  local root = git.root(dir)
+  if not root then return nil end
+  local g = {}
+  g.branch = git.branch(root, function(name) g.branch = name; on_update() end)
+  git.run(dir, { 'log', '-1', '--pretty=%h %s' }, function(code, out)
+    g.log1 = code == 0 and vim.trim(out) or ''
+    on_update()
+  end)
+  git.run(dir, { 'log', '-5', '--pretty=format:%h  %<(52,trunc)%s  %ar' }, function(code, out)
+    g.log5 = code == 0 and out or ''
+    on_update()
+  end)
+  local function count(res)
+    g.mod, g.new = 0, 0
+    for _, e in ipairs(res.entries) do
+      if e.x == '?' then g.new = g.new + 1 else g.mod = g.mod + 1 end
+    end
   end
-  return { branch = branch, log1 = log1, log5 = log5, mod = mod, new = new }
+  local res, refreshing = git.status(root, { force = force or nil, delay = 0 },
+    function(r) count(r); on_update() end)
+  if not refreshing then count(res) end
+  return g
 end
 
 -- ── Rendering ─────────────────────────────────────────────────────────────────
 
-local function build(dir)
+local function build(dir, g)
   local lines, hls = {}, {}
   local function add(line, hl)
     table.insert(lines, line)
@@ -53,20 +67,24 @@ local function build(dir)
   end
   add('')
 
-  local g = git_info(dir)
   if g then
     add('  Git', 'CSWinbarDir')
     add(SEP)
-    add('   branch   ' .. (g.branch ~= '' and g.branch or '(detached HEAD)'), 'CSGit')
-    if g.log1 ~= '' then add('   commit   ' .. g.log1) end
+    add('   branch   ' .. (not g.branch and '…' or (g.branch ~= '' and g.branch or '(detached HEAD)')), 'CSGit')
+    if not g.log1 then add('   commit   …')
+    elseif g.log1 ~= '' then add('   commit   ' .. g.log1) end
     local st = ''
-    if g.mod  > 0 then st = g.mod  .. ' modified' end
-    if g.new  > 0 then st = st .. (st ~= '' and ', ' or '') .. g.new .. ' untracked' end
-    if st == '' then add('   status   clean', 'CSTreeGitAdd')
-    else             add('   status   ' .. st, 'CSTreeGitMod') end
+    if not g.mod then
+      add('   status   …')
+    else
+      if g.mod  > 0 then st = g.mod  .. ' modified' end
+      if g.new  > 0 then st = st .. (st ~= '' and ', ' or '') .. g.new .. ' untracked' end
+      if st == '' then add('   status   clean', 'CSTreeGitAdd')
+      else             add('   status   ' .. st, 'CSTreeGitMod') end
+    end
     add('')
 
-    if g.log5 ~= '' then
+    if g.log5 and g.log5 ~= '' then
       add('  Recent commits', 'CSWinbarDir')
       add(SEP)
       for line in g.log5:gmatch('[^\n]+') do
@@ -112,7 +130,23 @@ function M.open(dir)
   vim.bo[buf].swapfile  = false
   vim.bo[buf].filetype  = 'cs_dirdash'
 
-  apply(buf, build(dir))
+  -- Git answers land one by one (several in a burst): one repaint for a burst,
+  -- and none once the dashboard is gone.
+  local g
+  local repaint_pending = false
+  local function repaint()
+    if repaint_pending then return end
+    repaint_pending = true
+    vim.schedule(function()
+      repaint_pending = false
+      if api.nvim_buf_is_valid(buf) then apply(buf, build(dir, g)) end
+    end)
+  end
+  local function reload(force)
+    g = git_info(dir, repaint, force)
+    apply(buf, build(dir, g))
+  end
+  reload()
 
   api.nvim_set_current_buf(buf)
 
@@ -131,7 +165,7 @@ function M.open(dir)
     require('workspace.shell').detach(buf)
     pcall(api.nvim_buf_delete, buf, { force = true })
   end, o)
-  vim.keymap.set('n', 'r',    function() apply(buf, build(dir)) end, o)
+  vim.keymap.set('n', 'r',    function() reload(true) end, o)
   vim.keymap.set('n', '\\',   function() require('workspace.filetree').open(dir) end, o)
   vim.keymap.set('n', '<CR>', function() require('workspace.filetree').open(dir) end, o)
   vim.keymap.set('n', 'w', function()
@@ -141,7 +175,7 @@ function M.open(dir)
       if name and name ~= '' then
         vim.cmd('cd ' .. fn.fnameescape(dir))
         ws.save(name)
-        apply(buf, build(dir))
+        apply(buf, build(dir, g))
       end
     end)
   end, o)
