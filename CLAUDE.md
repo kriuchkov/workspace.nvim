@@ -12,7 +12,10 @@ lazy.nvim dependency.
 - `init.lua` — bootstrap: loads options → keymaps → plugins → claude modules
 - `lua/workspace/options.lua` — vim.opt settings
 - `lua/workspace/keymaps.lua` — base keymaps (no plugin dependencies)
-- `lua/workspace/plugins/` — plugin setup (one file per category)
+- `lua/workspace/plugins/` — plugin setup (one file per category); `plugins/lazy.lua`
+  holds the load-on-first-use helpers — keep heavy plugins out of startup with them
+- `lua/workspace/git.lua` — async git layer (status cache, root/branch from disk);
+  hot paths (render, autocmds) must use it, never a synchronous `git` call
 - `lua/workspace/repos.lua` / `workspace.lua` — multi-repo manifest + workspace save/load
 - `lua/workspace/shell.lua` — the single center content window (region layout)
 - `lua/workspace/claude/` — optional, **headless** AI helpers (no interactive sessions)

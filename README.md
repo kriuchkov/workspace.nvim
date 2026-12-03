@@ -1,8 +1,49 @@
-# workspace.nvim
+<p align="center">
+  <img src="docs/logo.png" width="112" height="112" alt="" />
+</p>
 
-### Neovim, rebuilt as a multi-repo **workspace** IDE.
+<h1 align="center">workspace.nvim</h1>
 
-Not a plugin pack — an **environment** built around real workspaces: many repos under one root, an active-repo context that Git, the tree, find, and tasks all follow, named layout snapshots you switch in a keystroke, and a fixed region shell so the editor never splits by accident. The tabline, tree, statusline, source-control panel, markdown preview, and the dark/light theme are all plain, forkable Lua — **no lazy.nvim, no neo-tree, no lualine, no external colorscheme.** Built on `vim.pack` (Neovim 0.12).
+<p align="center">
+  Neovim, rebuilt as a multi-repo workspace IDE.<br />
+  Many repos, one active context — and layouts you switch in a keystroke.
+</p>
+
+<p align="center">
+  <a href="https://github.com/kriuchkov/workspace.nvim/releases">
+    <img src="https://img.shields.io/github/v/release/kriuchkov/workspace.nvim?style=flat-square" alt="Release" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="License: MIT" />
+  </a>
+  <a href="#requirements">
+    <img src="https://img.shields.io/badge/Neovim-0.12%2B-57A143?style=flat-square&logo=neovim&logoColor=white" alt="Neovim 0.12 or newer" />
+  </a>
+  <a href="#installation">
+    <img src="https://img.shields.io/badge/plugins-vim.pack-1450C8?style=flat-square" alt="Plugins via vim.pack, no lazy.nvim" />
+  </a>
+  <img src="https://img.shields.io/badge/Lua-2C2D72?style=flat-square&logo=lua&logoColor=white" alt="Written in Lua" />
+</p>
+
+<p align="center">
+  <a href="#why-workspace"><strong>Why workspace?</strong></a>
+  <span>&nbsp;•&nbsp;</span>
+  <a href="#features"><strong>Features</strong></a>
+  <span>&nbsp;•&nbsp;</span>
+  <a href="#try-it-in-60-seconds"><strong>Try it</strong></a>
+  <span>&nbsp;•&nbsp;</span>
+  <a href="#installation"><strong>Installation</strong></a>
+  <br />
+  <a href="#requirements"><strong>Requirements</strong></a>
+  <span>&nbsp;•&nbsp;</span>
+  <a href="#keymaps"><strong>Keymaps</strong></a>
+  <span>&nbsp;•&nbsp;</span>
+  <a href="#architecture"><strong>Architecture</strong></a>
+  <span>&nbsp;•&nbsp;</span>
+  <a href="#license"><strong>License</strong></a>
+</p>
+
+**workspace.nvim** is not a plugin pack but an **environment** built around real workspaces: many repos under one root, an active-repo context that Git, the tree, find, and tasks all follow, named layout snapshots you switch in a keystroke, and a fixed region shell so the editor never splits by accident. The tabline, tree, statusline, source-control panel, markdown preview, and the dark/light theme are all plain, forkable Lua — **no lazy.nvim, no neo-tree, no lualine, no external colorscheme.** Built on `vim.pack` (Neovim 0.12).
 
 Optional, headless **Claude Code helpers** (commit messages, review, PR text, generate, fix) are included but never in the way — they shell out to the official `claude` CLI only when you invoke them.
 
@@ -39,7 +80,7 @@ The GIF above is the [`orbit`](demo/workspace) demo: a real multi-repo workspace
 
 **You own every pixel.** No barbar, no neo-tree, no lualine, no external colorscheme. The tabline, file tree, statusline, winbar, markdown preview, and the dark+light theme are all plain Lua — readable, forkable, and fast.
 
-**Zero plugin-manager overhead.** Uses `vim.pack`, the package manager built into Neovim 0.12. No lazy.nvim bootstrap, no startup-time tax.
+**Zero plugin-manager overhead.** Uses `vim.pack`, the package manager built into Neovim 0.12. No lazy.nvim bootstrap, no startup-time tax: Lua is byte-compiled through `vim.loader`, the debugger, test runner and completion load on first use, and Git status never blocks the editor.
 
 **AI when you want it, invisible when you don't.** The optional helpers speak Claude Code's structured `stream-json` protocol, so answers stream in live, tool activity is visible, and you see exact cost and turn counts per run — and can cancel a long job (`<leader>cx`). Nothing runs unless you ask.
 
@@ -235,12 +276,13 @@ lua/
     │   ├── palette.lua      # dark + light semantic palettes
     │   └── init.lua         # applier, terminal-driven dark/light switch
     ├── plugins/
+    │   ├── lazy.lua         # load-on-first-use helpers (keys, commands, require)
     │   ├── ui.lua           # theme + native which-key + icons
     │   ├── core.lua         # native fuzzy picker, treesitter, folds
-    │   ├── lsp.lua          # LSP + cmp
+    │   ├── lsp.lua          # LSP + cmp (cmp loads on first insert)
     │   ├── langs.lua        # treesitter / language extras
     │   ├── git.lua          # gitsigns
-    │   └── debug.lua        # DAP
+    │   └── debug.lua        # DAP + neotest (load on first use)
     ├── claude/              # optional, headless AI helpers (no sessions)
     │   ├── runner.lua       # stream-json runner (cancelable, cost/turns)
     │   ├── util.lua         # spinner, floats, async run wrapper
@@ -259,6 +301,7 @@ lua/
     ├── mdpreview.lua        # in-buffer markdown preview
     ├── mdtoc.lua            # markdown TOC panel
     ├── zen.lua              # zen / focus reading mode
+    ├── git.lua              # async git: status cache, root/branch without a process
     ├── repos.lua            # multi-repo manifest + active repo
     ├── workspace.lua        # workspace save / load / switch
     ├── layout.lua           # window layout persistence
@@ -273,3 +316,7 @@ lua/
     ├── test_ui.lua          # test runner + results panel
     └── templates.lua        # project scaffolding templates
 ```
+
+## License
+
+[MIT](LICENSE). Third-party code bundled in `lua/workspace/` keeps its own license — see [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
