@@ -352,8 +352,15 @@ function M.setup()
   })
   -- Scheduled: DiagnosticChanged also fires while a buffer is being deleted
   -- (LSP detach), where changing the bar's text is refused with E565.
+  -- Coalesced: a server publishing for many buffers at once fires the event
+  -- once per buffer; one redraw of the badges covers the whole burst.
+  local pending = false
   api.nvim_create_autocmd({ 'DiagnosticChanged', 'BufEnter', 'TermClose' }, {
-    callback = function() vim.schedule(M.refresh) end,
+    callback = function()
+      if pending then return end
+      pending = true
+      vim.schedule(function() pending = false; M.refresh() end)
+    end,
   })
   vim.keymap.set('n', '<leader>e', M.toggle, { silent = true, desc = 'Toggle sidebar (activity bar)' })
   vim.keymap.set('n', '<leader>E', M.focus,  { silent = true, desc = 'Focus the activity bar' })

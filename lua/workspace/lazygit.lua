@@ -12,9 +12,7 @@ local _prev = nil
 local GROUP = 'cs_lazygit'
 
 local function toplevel(dir)
-  if not dir or dir == '' then return nil end
-  local root = fn.trim(fn.system('git -C ' .. fn.shellescape(dir) .. ' rev-parse --show-toplevel 2>/dev/null'))
-  return (vim.v.shell_error == 0 and root ~= '') and root or nil
+  return require('workspace.git').root(dir)
 end
 
 -- Active repo first (the cwd of a multi-repo workspace is usually not a repo),

@@ -3,6 +3,8 @@ local M = {}
 
 local api = vim.api
 local fn  = vim.fn
+local uv  = vim.uv
+local git = require('workspace.git')
 local ns  = api.nvim_create_namespace 'cs_filetree'
 
 local ALWAYS_HIDE = { ['.git'] = true, ['.DS_Store'] = true }
@@ -42,10 +44,8 @@ local function git_roots()
     end
     return roots
   end
-  local gr = fn.trim(fn.system(
-    'git -C ' .. fn.shellescape(S.root) .. ' rev-parse --show-toplevel 2>/dev/null'))
-  if vim.v.shell_error ~= 0 or gr == '' then return {} end
-  return { gr }
+  local gr = git.root(S.root)
+  return gr and { gr } or {}
 end
 
 -- In a multi-repo workspace the tree is rooted at the workspace root so every
@@ -134,34 +134,74 @@ local function diag_badge(path, is_dir)
   return etext .. wtext, #etext
 end
 
-local function refresh_git()
+-- Git status is never waited for: the tree is drawn from whatever the shared
+-- git layer has cached and redrawn when a newer answer lands.
+
+-- Rebuild git_map / ignored_set from the cached statuses of the current roots.
+local function apply_git()
+  S.git_stale = false
   S.git_map, S.ignored_set, S.has_git = {}, {}, false
   for _, gr in ipairs(git_roots()) do
-    -- --ignored shows !! entries so we can grey out gitignored paths
-    local out = fn.system(
-      'git -C ' .. fn.shellescape(gr) .. ' status --porcelain --ignored 2>/dev/null')
-    if vim.v.shell_error == 0 then
+    local res = git.cached(gr)
+    if res and res.ok then
       S.has_git = true
-      for line in out:gmatch('[^\n]+') do
-        local xy  = line:sub(1, 2)
-        local rel = line:sub(4):gsub('^"', ''):gsub('"$', '')
-        rel = rel:match('^.+ %-> (.+)$') or rel
-        rel = rel:gsub('/$', '')  -- ignored dirs arrive with trailing slash
-        local abs = gr .. '/' .. rel
-        local ch  = (xy:sub(1,1) ~= ' ' and xy:sub(1,1)) or xy:sub(2,2)
-        S.git_map[abs] = ch
-        if ch == '!' then S.ignored_set[abs] = true end
+      for _, e in ipairs(res.entries) do
+        S.git_map[gr .. '/' .. e.path] = (e.x ~= ' ' and e.x) or e.y
+      end
+      -- ignored entries let us grey out gitignored paths
+      for _, e in ipairs(res.ignored) do
+        local abs = gr .. '/' .. e.path
+        S.git_map[abs] = '!'
+        S.ignored_set[abs] = true
       end
     end
   end
 end
 
+local render   -- defined below
+
+-- One redraw for a burst of triggers (several repos answering, an event storm).
+local render_timer = assert(uv.new_timer())
+local function render_soon(ms)
+  render_timer:stop()
+  render_timer:start(ms, 0, vim.schedule_wrap(function()
+    if S.win and api.nvim_win_is_valid(S.win) then render() end
+  end))
+end
+
+-- Ask for the statuses of the current roots; returns how many were asked.
+-- `force`: the repos are known to have changed (the git layer then waits
+-- `delay` ms, default ~150, so every view reacting to the same save shares one
+-- process per repo). The tree is redrawn when an answer lands.
+local function request_git(force, delay)
+  local roots = git_roots()
+  for _, gr in ipairs(roots) do
+    git.status(gr, { ignored = true, force = force or nil, delay = delay }, function()
+      -- The tree may be gone by now. An answer for roots that are no longer
+      -- shown is harmless: the redraw reads the cache of the current ones.
+      if not (S.win and api.nvim_win_is_valid(S.win)) then return end
+      S.git_stale = true
+      render_soon(20)
+    end)
+  end
+  return #roots
+end
+
+-- Use what is cached for the render that follows and refresh in the background.
+-- `force` is for user actions that changed the repo: fetch again, right away.
+local function refresh_git(force)
+  request_git(force, force and 0 or nil)
+  S.git_stale = true
+end
+
 -- Pure: returns true when path is a descendant of any entry in ignored_set
 local function is_ignored(path, ignored_set)
-  for ignored_path in pairs(ignored_set) do
-    if path:sub(1, #ignored_path + 1) == ignored_path .. '/' then
-      return true
-    end
+  -- Walk up the ancestors: O(depth) per path instead of a pass over every
+  -- ignored entry (a repo can have thousands) for every visible row.
+  local up = path:match('^(.*)/[^/]*$')
+  while up and up ~= '' do
+    if ignored_set[up] then return true end
+    up = up:match('^(.*)/[^/]*$')
   end
   return false
 end
@@ -175,16 +215,67 @@ end
 
 -- ── Scanning ──────────────────────────────────────────────────────────────────
 
-local function visible_children(dir)
-  local ok, items = pcall(fn.readdir, dir)
-  if not ok or not items then return {} end
-  local out = {}
-  for _, name in ipairs(items) do
-    if not ALWAYS_HIDE[name] and (S.show_hidden or name:sub(1, 1) ~= '.') then
-      out[#out + 1] = name
+local function visible(name)
+  return not ALWAYS_HIDE[name] and (S.show_hidden or name:sub(1, 1) ~= '.')
+end
+
+-- A directory entry's kind comes with the listing; only a link needs a stat.
+local function is_dir_entry(dir, name, kind)
+  if kind == 'directory' then return true end
+  if kind == 'link' or kind == 'unknown' or not kind then
+    local st = uv.fs_stat(dir .. '/' .. name)
+    return st ~= nil and st.type == 'directory'
+  end
+  return false
+end
+
+-- The single visible child of `dir` (name, is_dir), or nil when it has none or
+-- several. This runs for every directory row on every render, and opening a
+-- directory costs far more than a stat — so the answer is kept for as long as
+-- the directory's mtime (which moves when an entry is added or removed) stands.
+local child_cache = {}   -- dir -> { sec, nsec, hidden, name, is_dir }
+
+local function only_child(dir)
+  local st = uv.fs_stat(dir)
+  if not st then return nil end
+  local c = child_cache[dir]
+  if c and c.sec == st.mtime.sec and c.nsec == st.mtime.nsec and c.hidden == S.show_hidden then
+    return c.name, c.is_dir
+  end
+  -- A directory's link count is a lower bound on its entries (+2): with four or
+  -- more, at least two are visible (only ALWAYS_HIDE can hide a non-dot name),
+  -- so it is not a single-child chain — known without opening it. Filesystems
+  -- that report no useful count just fall through to the read below.
+  if S.show_hidden and st.nlink - 2 >= 4 then return nil end
+
+  -- A few entries are enough; a package dir can hold thousands of files.
+  local handle = uv.fs_opendir(dir, nil, 8)
+  if not handle then return nil end
+  local name, kind, n = nil, nil, 0
+  while n < 2 do
+    local batch = uv.fs_readdir(handle)
+    if not batch then break end
+    for _, ent in ipairs(batch) do
+      if visible(ent.name) then
+        n = n + 1
+        name, kind = ent.name, ent.type
+        if n > 1 then break end
+      end
     end
   end
-  return out
+  uv.fs_closedir(handle)
+  local is_dir = false
+  if n == 1 then is_dir = is_dir_entry(dir, name, kind) else name = nil end
+
+  -- A directory touched this very second can change again without its mtime
+  -- moving (coarse filesystem clocks): not trusted until it has settled.
+  if os.time() - st.mtime.sec >= 2 then
+    child_cache[dir] = { sec = st.mtime.sec, nsec = st.mtime.nsec, hidden = S.show_hidden,
+                         name = name, is_dir = is_dir }
+  else
+    child_cache[dir] = nil
+  end
+  return name, is_dir
 end
 
 -- "Compact folders" (VS Code style): collapse a chain of single-child directories
@@ -193,32 +284,39 @@ end
 local function compact(dir, name)
   local disp, real = name, dir
   while true do
-    local kids = visible_children(real)
-    if #kids ~= 1 then break end
-    local child = real .. '/' .. kids[1]
-    if fn.isdirectory(child) ~= 1 or is_repo_path(child) then break end
-    disp, real = disp .. '/' .. kids[1], child
+    local kid, kid_is_dir = only_child(real)
+    if not kid then break end
+    local child = real .. '/' .. kid
+    if not kid_is_dir or is_repo_path(child) then break end
+    disp, real = disp .. '/' .. kid, child
   end
   return real, disp
 end
 
 local function scan(dir, depth)
-  local ok, items = pcall(fn.readdir, dir)
-  if not ok or not items then return {} end
+  local handle = uv.fs_scandir(dir)
+  if not handle then return {} end
+  -- One pass for names and kinds: a stat per name inside the sort comparator
+  -- was most of the render time in a large directory.
+  local items = {}
+  while true do
+    local name, kind = uv.fs_scandir_next(handle)
+    if not name then break end
+    if visible(name) then
+      items[#items + 1] = { name = name, is_dir = is_dir_entry(dir, name, kind), key = name:lower() }
+    end
+  end
 
   table.sort(items, function(a, b)
-    local ad = fn.isdirectory(dir .. '/' .. a) == 1
-    local bd = fn.isdirectory(dir .. '/' .. b) == 1
-    if ad ~= bd then return ad end
-    return a:lower() < b:lower()
+    if a.is_dir ~= b.is_dir then return a.is_dir end
+    return a.key < b.key
   end)
 
   local entries = {}
-  for _, name in ipairs(items) do
-    if ALWAYS_HIDE[name] then goto skip end
-    if not S.show_hidden and name:sub(1,1) == '.' then goto skip end
+  for _, item in ipairs(items) do
+    local name = item.name
     local path = dir .. '/' .. name
-    if fn.isdirectory(path) == 1 then
+    if item.is_dir then
       local real, disp = compact(path, name)
       table.insert(entries, { depth = depth, name = disp, path = real, is_dir = true })
       if S.expanded[real] then
@@ -229,7 +327,6 @@ local function scan(dir, depth)
     else
       table.insert(entries, { depth = depth, name = name, path = path, is_dir = false })
     end
-    ::skip::
   end
   return entries
 end
@@ -301,9 +398,10 @@ local function compute_is_last(entries)
   end
 end
 
-local function render()
+function render()
   if not (S.buf and api.nvim_buf_is_valid(S.buf)) then return end
   build_repo_cache()
+  if S.git_stale then apply_git() end
   if S.diag == nil or S.diag_dirty then S.diag = build_diag(); S.diag_dirty = false end
   S.entries = S.changed_only and scan_changed() or scan(S.root, 0)
   compute_is_last(S.entries)
@@ -587,7 +685,7 @@ local function delete_entry()
   else
     wipe_buffers(e.path)
   end
-  refresh_git()
+  refresh_git(true)
   render()
 end
 
@@ -685,9 +783,7 @@ local function git_root_of(path)
   local ok, repos = pcall(require, 'workspace.repos')
   local m = ok and repos.of(path)
   if m then return m.abspath end
-  local dir = fn.isdirectory(path) == 1 and path or fn.fnamemodify(path, ':h')
-  local gr  = fn.trim(fn.system('git -C ' .. fn.shellescape(dir) .. ' rev-parse --show-toplevel 2>/dev/null'))
-  return (vim.v.shell_error == 0 and gr ~= '') and gr or nil
+  return git.root(path)
 end
 
 -- Stage a file (or everything under a dir); toggles staged↔unstaged for a file.
@@ -709,10 +805,10 @@ local function git_stage()
       fn.system(C .. 'add -- ' .. fn.shellescape(rel))
     end
   end
-  refresh_git(); render()
+  refresh_git(true); render()
   pcall(function()
     local repos = require('workspace.repos')
-    if repos.of(e.path) then repos.refresh_status(repos.of(e.path)) end
+    if repos.of(e.path) then repos.refresh_status(repos.of(e.path), true) end
   end)
 end
 
@@ -762,7 +858,7 @@ local function create_buf()
   k('n', '<Esc>', M.close,           o)
   k('n', '\\',    M.close,           o)
   k('n', 'H',     function() S.show_hidden = not S.show_hidden; render() end, o)
-  k('n', 'R',     function() refresh_git(); render() end, o)
+  k('n', 'R',     function() refresh_git(true); render() end, o)
   k('n', 'n',     new_file,          o)
   k('n', 'N',     new_dir,           o)
   k('n', 'r',     rename_entry,      o)
@@ -947,15 +1043,17 @@ function M.setup()
 
   -- Refresh diagnostic badges when diagnostics change. Debounced (300ms) — LSP
   -- pushes diagnostics rapidly while typing and a full re-render walks the FS.
-  local diag_timer
+  -- One reusable timer: a burst is hundreds of events, each restarting it.
+  local diag_timer = assert(uv.new_timer())
+  local diag_render = vim.schedule_wrap(function()
+    if S.win and api.nvim_win_is_valid(S.win) then render() end
+  end)
   api.nvim_create_autocmd({ 'DiagnosticChanged', 'BufDelete' }, {
     callback = function()
       S.diag_dirty = true   -- rebuild the diag map on the next render
       if not (S.win and api.nvim_win_is_valid(S.win)) then return end
-      if diag_timer then diag_timer:stop() end
-      diag_timer = vim.defer_fn(function()
-        if S.win and api.nvim_win_is_valid(S.win) then render() end
-      end, 300)
+      diag_timer:stop()
+      diag_timer:start(300, 0, diag_render)
     end,
   })
 
@@ -978,32 +1076,31 @@ function M.setup()
       end
     end,
   })
-  api.nvim_create_autocmd('BufWritePost', {
+  -- A save / focus regain: the repos (and the files on disk) may have changed.
+  -- Nothing is done inline — fresh statuses are requested and the tree is
+  -- redrawn once when they land (or shortly after, outside a repository).
+  local function on_change()
+    if not (S.win and api.nvim_win_is_valid(S.win)) then return end
+    if request_git(true) == 0 then render_soon(150) end
+  end
+  api.nvim_create_autocmd('BufWritePost', { callback = on_change })
+
+  -- Re-render when the active repo changes (switching files between member
+  -- repos) so the active-repo root highlight follows the current file. The
+  -- member list itself may have just arrived (async scan): new git roots.
+  api.nvim_create_autocmd('User', {
+    pattern = 'ClaudespaceRepoChanged',
     callback = function()
       if S.win and api.nvim_win_is_valid(S.win) then refresh_git(); render() end
     end,
   })
 
-  -- Re-render when the active repo changes (switching files between member
-  -- repos) so the active-repo root highlight follows the current file.
-  api.nvim_create_autocmd('User', {
-    pattern = 'ClaudespaceRepoChanged',
-    callback = function()
-      if S.win and api.nvim_win_is_valid(S.win) then render() end
-    end,
-  })
-
   -- Repo annotations are drawn from a cache that fills asynchronously: redraw
   -- once the answers are in (coalesced — one event per repo arrives in a burst).
-  local status_timer
   api.nvim_create_autocmd('User', {
     pattern = 'CSRepoStatus',
     callback = function()
-      if not (S.win and api.nvim_win_is_valid(S.win)) then return end
-      if status_timer then status_timer:stop() end
-      status_timer = vim.defer_fn(function()
-        if S.win and api.nvim_win_is_valid(S.win) then render() end
-      end, 60)
+      if S.win and api.nvim_win_is_valid(S.win) then render_soon(60) end
     end,
   })
 
@@ -1024,14 +1121,15 @@ function M.setup()
   })
 
   -- Re-scan on external changes (files added/removed outside nvim, e.g. git/CLI).
-  -- render() always reads the disk fresh, so this just re-triggers it.
-  local function refresh_if_open()
-    if S.win and api.nvim_win_is_valid(S.win) then refresh_git(); render() end
-  end
-  api.nvim_create_autocmd('FocusGained', { callback = refresh_if_open })
+  -- render() always reads the disk fresh, so this just re-triggers it. Entering
+  -- the tree only re-fetches a status that is no longer fresh.
+  api.nvim_create_autocmd('FocusGained', { callback = on_change })
   api.nvim_create_autocmd('WinEnter', {
     callback = function()
-      if S.win and api.nvim_get_current_win() == S.win then refresh_if_open() end
+      if S.win and api.nvim_get_current_win() == S.win then
+        request_git()
+        render_soon(150)
+      end
     end,
   })
 

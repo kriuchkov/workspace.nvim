@@ -158,10 +158,10 @@ local function git_group_for(path)
   if _git_group_cache[dir] ~= nil then
     return _git_group_cache[dir] or nil
   end
-  local root = vim.fn.trim(vim.fn.system(
-    'git -C ' .. vim.fn.shellescape(dir) .. ' rev-parse --show-toplevel 2>/dev/null'
-  ))
-  if vim.v.shell_error ~= 0 or root == '' then
+  -- Runs for every buffer that is added (a restore adds them in a burst):
+  -- a filesystem lookup, not a process.
+  local root = require('workspace.git').root(dir)
+  if not root then
     _git_group_cache[dir] = false; return nil
   end
   -- Monorepo: check if file is under a well-known subdir
@@ -585,31 +585,26 @@ local function git_name_hl(path, sel)
   return nil
 end
 
--- Refresh git status map asynchronously (one `git status` per cwd; render reads cache).
-local function refresh_git_status()
-  if not vim.system then return end
-  local cwd = vim.fn.getcwd()
-  vim.system({ 'git', '-C', cwd, 'rev-parse', '--show-toplevel' }, { text = true }, function(res)
-    if res.code ~= 0 then return end
-    local root = vim.trim(res.stdout or '')
-    if root == '' then return end
-    vim.system({ 'git', '-C', root, 'status', '--porcelain' }, { text = true }, function(r2)
-      if r2.code ~= 0 then return end
-      local map = {}
-      for line in (r2.stdout or ''):gmatch('[^\n]+') do
-        local code = line:sub(1, 2)
-        local p    = line:sub(4):gsub('^"', ''):gsub('"$', '')
-        p = p:match('%-> (.+)$') or p            -- renames: "old -> new"
-        local abs = root .. '/' .. p
-        map[abs] = (code:find('?') or code:find('A')) and 'new' or 'mod'
-      end
-      vim.schedule(function()
-        git_status = map
-        _tabline_cache = nil
-        vim.cmd 'redrawtabline'
-      end)
-    end)
-  end)
+-- Refresh git status map asynchronously (one `git status` per cwd; render reads
+-- cache). The process is shared with the other views of that repo; `force`
+-- when the repo is known to have changed (save, focus regain).
+local function refresh_git_status(force)
+  local git  = require('workspace.git')
+  local root = git.root(vim.fn.getcwd())
+  if not root then return end
+  local function apply(res)
+    -- A :cd to another repository may have happened while git was running.
+    if not (res and res.ok) or git.root(vim.fn.getcwd()) ~= root then return end
+    local map = {}
+    for _, e in ipairs(res.entries) do
+      map[root .. '/' .. e.path] = (e.x == '?' or e.x == 'A' or e.y == 'A') and 'new' or 'mod'
+    end
+    git_status = map
+    _tabline_cache = nil
+    vim.cmd 'redrawtabline'
+  end
+  local res, refreshing = git.status(root, { force = force == true or nil }, apply)
+  if not refreshing then apply(res) end
 end
 M.refresh_git_status = refresh_git_status
 
@@ -1158,7 +1153,7 @@ function M.setup()
   -- Git status: refresh async on start, save, focus, and cwd change (render reads cache)
   vim.api.nvim_create_autocmd(
     { 'BufWritePost', 'FocusGained', 'DirChanged' },
-    { callback = function() refresh_git_status() end }
+    { callback = function(ev) refresh_git_status(ev.event ~= 'DirChanged') end }
   )
   vim.schedule(refresh_git_status)
 

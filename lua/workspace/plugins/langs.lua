@@ -1,4 +1,5 @@
 local map = vim.keymap.set
+local lazy = require 'workspace.plugins.lazy'
 
 -- One failed clone (offline first run, a moved repo) must not abort the rest of
 -- startup: vim.pack.add raises for the whole call.
@@ -28,7 +29,19 @@ pack_add {
   'https://github.com/mrcjkb/rustaceanvim',
   'https://github.com/saecki/crates.nvim',
 }
-if pcall(require, 'crates') then
-  require('crates').setup { completion = { crates = { enabled = true } } }
+-- rustaceanvim is already lazy (it only ships ftplugin/ files). crates.nvim is
+-- set up when the first Cargo.toml is read, or when :Crates is used; its setup
+-- attaches to the Cargo.toml being read, so nothing is missed.
+if lazy.has 'lua/crates/init.lua' then
+  local loaded = false
+  local function load_crates()
+    if loaded then return end
+    loaded = true
+    require('crates').setup { completion = { crates = { enabled = true } } }
+  end
+  vim.api.nvim_create_autocmd('BufRead', {
+    pattern = 'Cargo.toml', once = true, callback = load_crates,
+  })
+  lazy.stub_commands({ 'Crates' }, load_crates)
 end
 

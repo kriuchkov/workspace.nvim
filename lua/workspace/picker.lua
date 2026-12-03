@@ -15,6 +15,22 @@ local uv = vim.uv or vim.loop
 
 local P = nil                      -- the one live picker's state
 local MAX_ROWS = 500               -- rows rendered; the selection never leaves them
+
+local CHUNK = 5000                 -- candidates ranked per event-loop turn
+
+-- Fuzzy ranking stays on the Vim side: the candidates live in g:cs_picker_items
+-- (converted once per picker instead of once per keystroke, as a list of chunks)
+-- and only the rows that can be shown come back: per chunk the match count and,
+-- for its best `max` matches, { index into P.items, positions, score }.
+-- Big lists are ranked one chunk per loop turn and merged by (score, index) —
+-- the order matchfuzzypos() itself sorts by — so the result is the same as one
+-- call over everything, without one long block per keystroke.
+api.nvim_exec2([==[
+function! CSPickerChunk(c, q, max) abort
+  let l:r = matchfuzzypos(g:cs_picker_items[a:c], a:q, {'key': 'text'})
+  return [len(l:r[0]), map(l:r[0][: a:max - 1], 'v:val.i'), l:r[1][: a:max - 1], l:r[2][: a:max - 1]]
+endfunction
+]==], {})
 local NS = api.nvim_create_namespace 'cs_picker'
 
 -- ── Windows ───────────────────────────────────────────────────────────────────
@@ -72,6 +88,7 @@ local function close(keep_insert)
   local p = P
   if not p then return end
   P = nil                    -- first, so a re-entrant WinClosed callback no-ops
+  vim.g.cs_picker_items = nil
   if p.timer then pcall(function() p.timer:stop(); p.timer:close() end) end
   if p.prev_timer then pcall(function() p.prev_timer:stop(); p.prev_timer:close() end) end
   if p.cancel then pcall(p.cancel) end
@@ -101,10 +118,40 @@ end
 -- The picker name + live match count live in the prompt's top border.
 local function set_title()
   if not (P and P.prompt_win and api.nvim_win_is_valid(P.prompt_win)) then return end
-  local n = #P.matches
+  local n = P.total or #P.matches
   local shown = n == 0 and 0 or math.min(P.sel, n)
   pcall(api.nvim_win_set_config, P.prompt_win,
     { title = string.format(' %s   %d/%d%s ', P.title, shown, n, P.more and '+' or ''), title_pos = 'left' })
+end
+
+-- Icon + match highlights for rows up to `upto`. Done on demand, for the rows
+-- that have come into view so far, instead of for all MAX_ROWS on every keystroke.
+local function highlight_rows(upto)
+  upto = math.min(upto, #P.matches, MAX_ROWS)
+  for i = (P.hl_rows or 0) + 1, upto do
+    local it = P.matches[i]
+    -- Match positions from matchfuzzypos index into it.text; shift past the icon.
+    local off = it.icon and (#it.icon + 1) or 0
+    if it.icon and it.icon_hl then
+      pcall(api.nvim_buf_add_highlight, P.list_buf, NS, it.icon_hl, i - 1, 0, #it.icon)
+    end
+    if it.pos then
+      -- matchfuzzypos reports character indices; highlights need byte columns.
+      local wide = it.text:find('[\128-\255]') ~= nil
+      for _, cpos in ipairs(it.pos) do
+        local s, e = cpos, cpos + 1
+        if wide then s, e = fn.byteidx(it.text, cpos), fn.byteidx(it.text, cpos + 1) end
+        pcall(api.nvim_buf_add_highlight, P.list_buf, NS, 'CSPickerMatch', i - 1, s + off, e + off)
+      end
+    end
+  end
+  if upto > (P.hl_rows or 0) then P.hl_rows = upto end
+end
+
+-- Last row that can be on screen while row `sel` is.
+local function view_bottom(sel)
+  local ok, h = pcall(api.nvim_win_get_height, P.list_win)
+  return sel + (ok and h or MAX_ROWS)
 end
 
 local function render()
@@ -125,26 +172,9 @@ local function render()
   vim.bo[P.list_buf].modifiable = false
 
   api.nvim_buf_clear_namespace(P.list_buf, NS, 0, -1)
+  P.hl_rows = 0
   if empty then
     pcall(api.nvim_buf_add_highlight, P.list_buf, NS, 'CSPickerHint', 0, 0, -1)
-  else
-    for i, it in ipairs(P.matches) do
-      if i > MAX_ROWS then break end
-      -- Match positions from matchfuzzypos index into it.text; shift past the icon.
-      local off = it.icon and (#it.icon + 1) or 0
-      if it.icon and it.icon_hl then
-        pcall(api.nvim_buf_add_highlight, P.list_buf, NS, it.icon_hl, i - 1, 0, #it.icon)
-      end
-      if it.pos then
-        -- matchfuzzypos reports character indices; highlights need byte columns.
-        local wide = it.text:find('[\128-\255]') ~= nil
-        for _, cpos in ipairs(it.pos) do
-          local s, e = cpos, cpos + 1
-          if wide then s, e = fn.byteidx(it.text, cpos), fn.byteidx(it.text, cpos + 1) end
-          pcall(api.nvim_buf_add_highlight, P.list_buf, NS, 'CSPickerMatch', i - 1, s + off, e + off)
-        end
-      end
-    end
   end
 
   if api.nvim_win_is_valid(P.list_win) then
@@ -153,6 +183,7 @@ local function render()
     P.sel = math.min(math.max(P.sel or 1, 1), math.max(math.min(#P.matches, MAX_ROWS), 1))
     pcall(api.nvim_win_set_cursor, P.list_win, { P.sel, 0 })
   end
+  if not empty then highlight_rows(view_bottom(P.sel)) end
   set_title()
   M._schedule_preview()
 end
@@ -186,22 +217,48 @@ end
 
 local function refilter_static()
   local q = P.query
+  P.rank = (P.rank or 0) + 1   -- a newer query abandons a ranking still in flight
   if q == '' then
     for _, it in ipairs(P.items) do it.pos = nil end   -- clear stale match highlights
-    P.matches = P.items
-  else
-    -- matchfuzzypos returns a single Vim list: [matched, positions, scores].
-    local ok, ret = pcall(fn.matchfuzzypos, P.items, q, { key = 'text' })
-    if ok and ret and ret[1] then
-      P.matches = ret[1]
-      local pos = ret[2] or {}
-      for i, it in ipairs(P.matches) do it.pos = pos[i] end
-    else
-      P.matches = {}
-    end
+    P.matches, P.total = P.items, nil
+    P.sel = 1
+    render()
+    return
   end
-  P.sel = 1
-  render()
+
+  local self, rank = P, P.rank
+  local found, total, chunk = {}, 0, 0   -- found: { index, score, positions }
+  local function step()
+    if P ~= self or P.rank ~= rank then return end
+    local ok, ret = pcall(fn.CSPickerChunk, chunk, q, MAX_ROWS)
+    chunk = chunk + 1
+    if ok and ret and ret[2] then
+      total = total + ret[1]
+      for k, idx in ipairs(ret[2]) do found[#found + 1] = { idx, ret[4][k], ret[3][k] } end
+    end
+    if chunk < (P.chunks or 1) then
+      -- Through a timer, not vim.schedule: the loop must get a turn in between.
+      if not P.timer then P.timer = uv.new_timer() end
+      P.timer:start(1, 0, vim.schedule_wrap(step))
+      return
+    end
+    if chunk > 1 then
+      table.sort(found, function(a, b)
+        if a[2] ~= b[2] then return a[2] > b[2] end
+        return a[1] < b[1]
+      end)
+    end
+    local matches = {}
+    for k = 1, math.min(#found, MAX_ROWS) do
+      local it = P.items[found[k][1]]
+      it.pos = found[k][3]
+      matches[k] = it
+    end
+    P.matches, P.total = matches, total
+    P.sel = 1
+    render()
+  end
+  step()
 end
 
 local function run_dynamic()
@@ -214,7 +271,7 @@ local function run_dynamic()
   local gen = P.gen
   P.cancel = P.dynamic(q, vim.schedule_wrap(function(items, info)
     if P ~= self or P.gen ~= gen then return end
-    P.matches = items or {}
+    P.matches, P.total = items or {}, nil
     P.message = info and info.message or nil
     P.more    = info and info.more or false
     P.sel = 1
@@ -232,7 +289,7 @@ local function on_query_change()
     P.timer:start(120, 0, vim.schedule_wrap(function()
       if P then run_dynamic() end
     end))
-  elseif #P.items > 5000 then
+  elseif #P.items > CHUNK then
     -- Debounce fuzzy ranking over very large lists so fast typing doesn't
     -- re-rank on every keystroke; small lists stay instant.
     if not P.timer then P.timer = uv.new_timer() end
@@ -252,6 +309,7 @@ local function move(delta)
   local n = math.min(#P.matches, MAX_ROWS)
   P.sel = ((P.sel - 1 + delta) % n) + 1   -- wrap around top/bottom
   pcall(api.nvim_win_set_cursor, P.list_win, { P.sel, 0 })
+  highlight_rows(view_bottom(P.sel))
   set_title()
   M._schedule_preview()
 end
@@ -288,6 +346,19 @@ local function wrap_items(list)
     out[i] = type(it) == 'table' and it or { text = tostring(it) }
   end
   return out
+end
+
+-- Install the static candidates, and their text on the Vim side for CSPickerChunk.
+local function set_items(list)
+  P.items = wrap_items(list)
+  local chunks = {}
+  for i, it in ipairs(P.items) do
+    local c = math.floor((i - 1) / CHUNK) + 1
+    chunks[c] = chunks[c] or {}
+    chunks[c][#chunks[c] + 1] = { text = it.text, i = i }
+  end
+  P.chunks = #chunks
+  vim.g.cs_picker_items = chunks
 end
 
 function M.open(opts)
@@ -365,6 +436,17 @@ function M.open(opts)
   -- Focus left the prompt some other way (<C-w> commands, another window grabbing
   -- focus): without this the floats stay up with Insert mode live in the user's file.
   local self = P
+  -- Rows are highlighted as they come into view; the wheel scrolls the list
+  -- without going through move().
+  api.nvim_create_autocmd('WinScrolled', {
+    group = api.nvim_create_augroup('cs_picker', { clear = true }),
+    pattern = tostring(P.list_win),
+    callback = function()
+      if P == self and api.nvim_win_is_valid(P.list_win) then
+        highlight_rows(fn.line('w$', P.list_win))
+      end
+    end,
+  })
   api.nvim_create_autocmd('WinLeave', {
     buffer = P.prompt_buf,
     callback = function()
@@ -389,13 +471,13 @@ function M.open(opts)
     { virt_text = { { '❯ ', 'CSPickerPromptIcon' } }, virt_text_pos = 'inline', right_gravity = false })
 
   if opts.items then
-    P.items = wrap_items(opts.items)
+    set_items(opts.items)
     refilter_static()
   elseif opts.load then
     local self = P                   -- identity: guard against a late load landing in a later picker
     opts.load(vim.schedule_wrap(function(list)
       if P ~= self then return end
-      P.items = wrap_items(list)
+      set_items(list)
       refilter_static()
     end))
   elseif opts.dynamic then

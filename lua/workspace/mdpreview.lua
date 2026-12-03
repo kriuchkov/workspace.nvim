@@ -59,8 +59,9 @@ local BULLETS = { '•', '◦', '▪', '‣' }
 
 -- Conceal a byte range [s,e) on `row` and optionally colour it.
 local function mark(buf, row, s, e, opts)
-  pcall(api.nvim_buf_set_extmark, buf, ns, row, s,
-    vim.tbl_extend('force', { end_col = e }, opts or {}))
+  opts = opts or {}
+  opts.end_col = e
+  pcall(api.nvim_buf_set_extmark, buf, ns, row, s, opts)
 end
 
 -- Emphasis is delimiter-run sensitive (CommonMark): `*` must hug the text it
@@ -100,6 +101,9 @@ end
 M._italics = italics   -- test seam
 
 local function inline(buf, row, line)
+  -- Most lines carry no inline markup at all: skip the pattern scans below
+  -- unless one of the characters that can start a span is present.
+  if not line:find('[`%*_%[<]') then return end
   -- inline code `code`
   local init = 1
   while true do
@@ -172,203 +176,323 @@ local function cell_width(s)
   return vim.fn.strdisplaywidth(s) - hidden
 end
 
--- Render contiguous table blocks with padded columns; mark their rows handled.
-local function render_tables(buf, lines, handled)
-  local i, in_code = 1, false
-  while i <= #lines do
-    if lines[i]:match('^%s*```') then in_code = not in_code; i = i + 1; goto next end
-    if in_code or not is_table_row(lines[i]) or is_sep_row(lines[i]) then i = i + 1; goto next end
+-- Decorate the table block that starts at line `a` (a non-separator table row
+-- outside code): columns padded to their widest cell. Returns its last line.
+local function render_table(buf, lines, a)
+  local b = a
+  while b + 1 <= #lines and is_table_row(lines[b + 1]) do b = b + 1 end
 
-    local a = i
-    local b = i
-    while b + 1 <= #lines and is_table_row(lines[b + 1]) do b = b + 1 end
-
-    -- widest raw cell per column
-    local widths = {}
-    for r = a, b do
-      if not is_sep_row(lines[r]) then
-        local p = pipe_pos(lines[r])
-        for k = 1, #p - 1 do
-          local w = cell_width(lines[r]:sub(p[k] + 1, p[k + 1] - 1))
-          widths[k] = math.max(widths[k] or 0, w)
-        end
+  -- widest raw cell per column
+  local widths = {}
+  for r = a, b do
+    if not is_sep_row(lines[r]) then
+      local p = pipe_pos(lines[r])
+      for k = 1, #p - 1 do
+        local w = cell_width(lines[r]:sub(p[k] + 1, p[k + 1] - 1))
+        widths[k] = math.max(widths[k] or 0, w)
       end
     end
-
-    for r = a, b do
-      handled[r] = true
-      local row, ln = r - 1, lines[r]
-      if is_sep_row(ln) then
-        local bord = '┼'
-        for k = 1, #widths do bord = bord .. string.rep('─', widths[k]) .. '┼' end
-        mark(buf, row, 0, #ln, { conceal = '' })
-        api.nvim_buf_set_extmark(buf, ns, row, 0,
-          { virt_text = { { bord, 'CSMdTablePipe' } }, virt_text_pos = 'inline' })
-      else
-        if r == a then mark(buf, row, 0, #ln, { hl_group = 'CSMdBold' }) end
-        local p = pipe_pos(ln)
-        for k = 1, #p do
-          local pad = ''
-          if k >= 2 then
-            local w = cell_width(ln:sub(p[k - 1] + 1, p[k] - 1))
-            pad = string.rep(' ', math.max(0, (widths[k - 1] or 0) - w))
-          end
-          mark(buf, row, p[k] - 1, p[k], { conceal = '' })
-          api.nvim_buf_set_extmark(buf, ns, row, p[k] - 1,
-            { virt_text = { { pad .. '│', 'CSMdTablePipe' } }, virt_text_pos = 'inline' })
-        end
-        inline(buf, row, ln)
-      end
-    end
-    i = b + 1
-    ::next::
   end
+
+  for r = a, b do
+    local row, ln = r - 1, lines[r]
+    if is_sep_row(ln) then
+      local bord = '┼'
+      for k = 1, #widths do bord = bord .. string.rep('─', widths[k]) .. '┼' end
+      mark(buf, row, 0, #ln, { conceal = '' })
+      api.nvim_buf_set_extmark(buf, ns, row, 0,
+        { virt_text = { { bord, 'CSMdTablePipe' } }, virt_text_pos = 'inline' })
+    else
+      if r == a then mark(buf, row, 0, #ln, { hl_group = 'CSMdBold' }) end
+      local p = pipe_pos(ln)
+      for k = 1, #p do
+        local pad = ''
+        if k >= 2 then
+          local w = cell_width(ln:sub(p[k - 1] + 1, p[k] - 1))
+          pad = string.rep(' ', math.max(0, (widths[k - 1] or 0) - w))
+        end
+        mark(buf, row, p[k] - 1, p[k], { conceal = '' })
+        api.nvim_buf_set_extmark(buf, ns, row, p[k] - 1,
+          { virt_text = { { pad .. '│', 'CSMdTablePipe' } }, virt_text_pos = 'inline' })
+      end
+      inline(buf, row, ln)
+    end
+  end
+  return b
 end
 
--- ── Full-buffer render ────────────────────────────────────────────────────────
+-- ── Render ────────────────────────────────────────────────────────────────────
+-- A line's decoration depends on its text and on three facts about everything
+-- above it: inside a fenced block, inside a <details> body, heading depth. That
+-- state is remembered per line, so after an edit only the lines around the
+-- change are decorated again — down to the first line whose state comes out as
+-- it was — instead of the whole document.
 
-local function render(buf)
-  if not api.nvim_buf_is_valid(buf) then return end
-  api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-  local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
-  local in_code = false
-  local in_details = false
-  local hdepth = 0        -- current heading nesting depth (for fold levels)
-  local levels = {}       -- lnum -> fold level string
-  has_details[buf] = false
+local cache = {}   -- bufnr -> { n, st, levels, hd } as of the last render
+-- Rows edited since then: { first, last_old, last_new } (0-based, end-exclusive;
+-- last_old in the rendered text, last_new in the current one), or true = unknown.
+-- Tracked from on_lines rather than by comparing text: when one of several
+-- identical lines is deleted, only the event says where its marks ended up.
+local dirty = {}
+-- bufnr -> true while this module, not treesitter, takes fence rows off the
+-- screen (see the "Treesitter conceal_lines" section below).
+local own_fences = {}
 
-  local handled = {}      -- rows already decorated (tables)
-  render_tables(buf, lines, handled)
+local function enc(in_code, in_tilde, in_details, hdepth)
+  return hdepth * 8 + (in_tilde and 4 or 0) + (in_details and 2 or 0) + (in_code and 1 or 0)
+end
 
-  for i, line in ipairs(lines) do
-    local row = i - 1
+local AHEAD = 64   -- lines committed to at a time while the state has not settled
+
+-- Decorate lines[from ..]. Full render: `old` is nil and every line is done.
+-- Incremental: lines up to `till` are done unconditionally, then it stops at the
+-- first non-table line whose entry state equals the remembered one
+-- (old.st, shifted by old.delta) — everything below is already right.
+-- Returns per-line { st, levels, hd } for the decorated range and its last line.
+local function decorate(buf, lines, from, till, st0, old)
+  local st, levels, hd = {}, {}, {}
+  local in_code    = st0 % 2 == 1
+  local in_details = math.floor(st0 / 2) % 2 == 1
+  local in_tilde   = math.floor(st0 / 4) % 2 == 1   -- inside a ~~~ block (only its fences matter here)
+  local hdepth     = math.floor(st0 / 8)   -- current heading nesting depth (for fold levels)
+  local hide_fences = own_fences[buf]
+  local n, i = #lines, from
+  -- Lines whose previous marks are already gone (a full render clears up front).
+  local cleared = old and (from - 1) or n
+  local function clear_to(last)
+    if last > cleared then
+      api.nvim_buf_clear_namespace(buf, ns, cleared, last)
+      cleared = last
+    end
+  end
+
+  while i <= n do
+    local line, row = lines[i], i - 1
+    local code = enc(in_code, in_tilde, in_details, hdepth)
+    -- First non-blank character: every block construct below is recognised by
+    -- it, so a plain paragraph line skips their patterns altogether.
+    local fc = line:match('^%s*(%S)')
+    if old and i > till then
+      if not is_table_row(line) and old.st[i - old.delta] == code then break end
+      till = math.min(n, i + AHEAD)
+    end
+    clear_to(math.max(till, i))
+    st[i], hd[i] = code, false
     -- default: section depth, one deeper inside a <details> body
     levels[i] = tostring(in_details and (hdepth + 1) or hdepth)
-    if handled[i] then goto cont end
+
+    -- ~~~ fences and fences inside a quote are not otherwise decorated here, but
+    -- treesitter used to take their rows off the screen: keep doing that.
+    if fc == '~' then
+      local fence = false
+      if in_tilde then
+        if line:match('^%s*~~~+%s*$') then in_tilde, fence = false, true end
+      elseif not in_code and line:match('^%s*~~~') then
+        in_tilde, fence = true, true
+      end
+      if fence and hide_fences then
+        api.nvim_buf_set_extmark(buf, ns, row, 0, { conceal_lines = '' })
+      end
+    elseif fc == '>' and hide_fences and not in_code and not in_tilde
+        and line:match('^[%s>]*```[^`]*$') then
+      api.nvim_buf_set_extmark(buf, ns, row, 0, { conceal_lines = '' })
+    end
+
+    -- table block (never starts inside code; a fence line is not a table row)
+    if fc == '|' and not in_code and is_table_row(line) and not is_sep_row(line) then
+      local b = i
+      while b + 1 <= n and is_table_row(lines[b + 1]) do b = b + 1 end
+      clear_to(b)
+      render_table(buf, lines, i)
+      for r = i + 1, b do st[r], hd[r], levels[r] = code, false, levels[i] end
+      i = b
+      goto cont
+    end
 
     -- fenced code block boundaries + body
-    if line:match('^%s*```') then
+    if fc == '`' and line:match('^%s*```') then
       in_code = not in_code
       mark(buf, row, 0, #line, { conceal = '', hl_group = 'CSMdCodeFence' })
       api.nvim_buf_set_extmark(buf, ns, row, 0, { line_hl_group = 'CSMdCodeBg' })
+      -- The whole row goes, as with treesitter's conceal_lines. (A backtick in
+      -- the info string means it is not a fence to the parser.)
+      if hide_fences and not in_tilde and line:match('^%s*```+[^`]*$') then
+        api.nvim_buf_set_extmark(buf, ns, row, 0, { conceal_lines = '' })
+      end
       goto cont
     end
     if in_code then
       api.nvim_buf_set_extmark(buf, ns, row, 0, { line_hl_group = 'CSMdCodeBg' })
       goto cont
     end
+    if not fc then goto cont end   -- blank line: nothing to decorate
 
     -- <details> / </details>: hide the tag; the body between summary and
     -- </details> becomes a fold (collapsible like on GitHub).
-    if line:match('^%s*<details>%s*$') then
-      has_details[buf] = true
+    if fc == '<' and line:match('^%s*<details>%s*$') then
+      hd[i] = true
       levels[i] = tostring(hdepth)
       mark(buf, row, 0, #line, { conceal = '' })
       goto cont
     end
-    if line:match('^%s*</details>%s*$') then
+    if fc == '<' and line:match('^%s*</details>%s*$') then
       levels[i] = tostring(in_details and (hdepth + 1) or hdepth)
       in_details = false
       mark(buf, row, 0, #line, { conceal = '' })
       goto cont
     end
-    -- <summary>...</summary>: disclosure marker, hidden tags, bold inner
-    local sinner = line:match('^%s*<summary>(.-)</summary>%s*$')
-    if sinner then
-      in_details = true
-      levels[i] = tostring(hdepth)   -- summary stays visible above the fold
-      local lead = #(line:match('^%s*'))
-      local so = line:find('<summary>', 1, true)
-      local eo = line:find('</summary>', 1, true)
-      mark(buf, row, so - 1, so - 1 + #'<summary>', { conceal = '' })
-      mark(buf, row, eo - 1, eo - 1 + #'</summary>', { conceal = '' })
-      api.nvim_buf_set_extmark(buf, ns, row, lead, {
-        virt_text = { { '▸ ', 'CSMdBullet' } }, virt_text_pos = 'inline',
-      })
-      inline(buf, row, line)   -- render <b>..</b> inside
-      goto cont
-    end
-
-    -- headings: hide "### ", colour the text, add a level icon + breathing room
-    local hashes, htext = line:match('^(#+)%s+(.*)')
-    if hashes and htext then
-      local lvl = math.min(#hashes, 6)
-      local grp = 'CSMdH' .. lvl
-      levels[i] = '>' .. lvl        -- heading starts a fold at its level
-      hdepth = lvl
-      has_details[buf] = true       -- enable foldexpr for heading folds
-      mark(buf, row, 0, #hashes + 1, { conceal = '' })
-      api.nvim_buf_set_extmark(buf, ns, row, 0, {
-        virt_text = { { HEAD_ICON[lvl], grp } }, virt_text_pos = 'inline',
-      })
-      if row > 0 then   -- breathing room: a blank virtual line above the heading
-        api.nvim_buf_set_extmark(buf, ns, row, 0,
-          { virt_lines = { { { '', grp } } }, virt_lines_above = true })
+    do
+      -- <summary>...</summary>: disclosure marker, hidden tags, bold inner
+      local sinner = fc == '<' and line:match('^%s*<summary>(.-)</summary>%s*$')
+      if sinner then
+        in_details = true
+        levels[i] = tostring(hdepth)   -- summary stays visible above the fold
+        local lead = #(line:match('^%s*'))
+        local so = line:find('<summary>', 1, true)
+        local eo = line:find('</summary>', 1, true)
+        mark(buf, row, so - 1, so - 1 + #'<summary>', { conceal = '' })
+        mark(buf, row, eo - 1, eo - 1 + #'</summary>', { conceal = '' })
+        api.nvim_buf_set_extmark(buf, ns, row, lead, {
+          virt_text = { { '▸ ', 'CSMdBullet' } }, virt_text_pos = 'inline',
+        })
+        inline(buf, row, line)   -- render <b>..</b> inside
+        goto cont
       end
-      mark(buf, row, #hashes + 1, #line, { hl_group = grp })
-      goto cont
-    end
 
-    -- horizontal rule: --- / *** / ___
-    if line:match('^%s*[%-%*_][%s%-%*_]*$') and #line:gsub('%s', '') >= 3
-       and line:match('^%s*([%-%*_])%1%1') then
-      api.nvim_buf_set_extmark(buf, ns, row, 0, {
-        virt_text = { { string.rep('─', 60), 'CSMdRule' } },
-        virt_text_pos = 'overlay',
-      })
-      goto cont
-    end
+      -- headings: hide "### ", colour the text, add a level icon + breathing room
+      local hashes, htext
+      if fc == '#' then hashes, htext = line:match('^(#+)%s+(.*)') end
+      if hashes and htext then
+        local lvl = math.min(#hashes, 6)
+        local grp = 'CSMdH' .. lvl
+        levels[i] = '>' .. lvl        -- heading starts a fold at its level
+        hdepth = lvl
+        hd[i] = true                  -- enable foldexpr for heading folds
+        mark(buf, row, 0, #hashes + 1, { conceal = '' })
+        api.nvim_buf_set_extmark(buf, ns, row, 0, {
+          virt_text = { { HEAD_ICON[lvl], grp } }, virt_text_pos = 'inline',
+        })
+        if row > 0 then   -- breathing room: a blank virtual line above the heading
+          api.nvim_buf_set_extmark(buf, ns, row, 0,
+            { virt_lines = { { { '', grp } } }, virt_lines_above = true })
+        end
+        mark(buf, row, #hashes + 1, #line, { hl_group = grp })
+        goto cont
+      end
 
-    -- callout: > [!NOTE] / [!TIP] / [!WARNING] / [!IMPORTANT] / [!CAUTION]
-    local ckind = line:match('^%s*>%s*%[!(%u+)%]')
-    if ckind and CALLOUT[ckind] then
-      local c = CALLOUT[ckind]
-      local q = line:find('>', 1, true)
-      mark(buf, row, q - 1, #line, { conceal = '' })   -- hide "> [!NOTE]"
-      api.nvim_buf_set_extmark(buf, ns, row, q - 1, {
-        virt_text = { { c.icon .. ckind, c.hl } }, virt_text_pos = 'inline',
-        line_hl_group = c.hl,
-      })
-      goto cont
-    end
+      -- horizontal rule: --- / *** / ___
+      if (fc == '-' or fc == '*' or fc == '_')
+         and line:match('^%s*[%-%*_][%s%-%*_]*$') and #line:gsub('%s', '') >= 3
+         and line:match('^%s*([%-%*_])%1%1') then
+        api.nvim_buf_set_extmark(buf, ns, row, 0, {
+          virt_text = { { string.rep('─', 60), 'CSMdRule' } },
+          virt_text_pos = 'overlay',
+        })
+        goto cont
+      end
 
-    -- blockquote
-    if line:match('^%s*>%s') then
-      api.nvim_buf_set_extmark(buf, ns, row, 0, { line_hl_group = 'CSMdQuote' })
-      goto cont
-    end
+      -- callout: > [!NOTE] / [!TIP] / [!WARNING] / [!IMPORTANT] / [!CAUTION]
+      local ckind = fc == '>' and line:match('^%s*>%s*%[!(%u+)%]')
+      if ckind and CALLOUT[ckind] then
+        local c = CALLOUT[ckind]
+        local q = line:find('>', 1, true)
+        mark(buf, row, q - 1, #line, { conceal = '' })   -- hide "> [!NOTE]"
+        api.nvim_buf_set_extmark(buf, ns, row, q - 1, {
+          virt_text = { { c.icon .. ckind, c.hl } }, virt_text_pos = 'inline',
+          line_hl_group = c.hl,
+        })
+        goto cont
+      end
 
-    -- checkbox: - [ ] / - [x]
-    local cb_ind, cb_mark = line:match('^(%s*)[%-%*%+]%s%[([ xX])%]%s')
-    if cb_ind then
-      local col = #cb_ind
-      local endc = line:find('%]', col) + 1   -- through "] "
-      mark(buf, row, col, endc, { conceal = '' })
-      local on = cb_mark:lower() == 'x'
-      api.nvim_buf_set_extmark(buf, ns, row, col, {
-        virt_text = { { on and '󰄲 ' or '󰄱 ', on and 'CSMdCheckOn' or 'CSMdCheckOff' } },
-        virt_text_pos = 'inline',
-      })
+      -- blockquote
+      if fc == '>' and line:match('^%s*>%s') then
+        api.nvim_buf_set_extmark(buf, ns, row, 0, { line_hl_group = 'CSMdQuote' })
+        goto cont
+      end
+
+      -- checkbox: - [ ] / - [x]
+      local list = fc == '-' or fc == '*' or fc == '+'
+      local cb_ind, cb_mark
+      if list then cb_ind, cb_mark = line:match('^(%s*)[%-%*%+]%s%[([ xX])%]%s') end
+      if cb_ind then
+        local col = #cb_ind
+        local endc = line:find('%]', col) + 1   -- through "] "
+        mark(buf, row, col, endc, { conceal = '' })
+        local on = cb_mark:lower() == 'x'
+        api.nvim_buf_set_extmark(buf, ns, row, col, {
+          virt_text = { { on and '󰄲 ' or '󰄱 ', on and 'CSMdCheckOn' or 'CSMdCheckOff' } },
+          virt_text_pos = 'inline',
+        })
+        inline(buf, row, line)
+        goto cont
+      end
+
+      -- bullet list: nested bullet by indent depth (•/◦/▪/‣)
+      local indent, bullet
+      if list then indent, bullet = line:match('^(%s*)([%-%*%+])%s') end
+      if indent then
+        local col   = #indent
+        local depth = math.floor(col / 2) % #BULLETS + 1
+        mark(buf, row, col, col + #bullet, { conceal = '' })
+        api.nvim_buf_set_extmark(buf, ns, row, col, {
+          virt_text = { { BULLETS[depth], 'CSMdBullet' } }, virt_text_pos = 'inline',
+        })
+      end
+
       inline(buf, row, line)
-      goto cont
     end
-
-    -- bullet list: nested bullet by indent depth (•/◦/▪/‣)
-    local indent, bullet = line:match('^(%s*)([%-%*%+])%s')
-    if indent then
-      local col   = #indent
-      local depth = math.floor(col / 2) % #BULLETS + 1
-      mark(buf, row, col, col + #bullet, { conceal = '' })
-      api.nvim_buf_set_extmark(buf, ns, row, col, {
-        virt_text = { { BULLETS[depth], 'CSMdBullet' } }, virt_text_pos = 'inline',
-      })
-    end
-
-    inline(buf, row, line)
     ::cont::
+    i = i + 1
   end
+  -- Marks of lines deleted at the very end are left sitting past the last line.
+  if old and i > n then api.nvim_buf_clear_namespace(buf, ns, n, -1) end
+  return st, levels, hd, i - 1
+end
 
+local function commit(buf, n, st, levels, hd)
+  cache[buf] = { n = n, st = st, levels = levels, hd = hd }
   fold_levels[buf] = levels
+  local any = false
+  for i = 1, n do
+    if hd[i] then any = true; break end
+  end
+  has_details[buf] = any
+end
+
+-- Full render: every line, from scratch.
+local function render(buf)
+  if not api.nvim_buf_is_valid(buf) then return end
+  dirty[buf] = nil
+  api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+  local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
+  local st, levels, hd = decorate(buf, lines, 1, #lines, 0, nil)
+  commit(buf, #lines, st, levels, hd)
+end
+
+-- Re-render after edits: only the edited rows and whatever they affect below.
+-- Leaves exactly what render() would.
+local function update(buf)
+  if not api.nvim_buf_is_valid(buf) then return end
+  local c, d = cache[buf], dirty[buf]
+  if not c or d == true then return render(buf) end
+  if not d then return end                    -- nothing edited: every mark is right
+  dirty[buf] = nil
+  local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
+  local a, bo, bn = d[1] + 1, d[2], d[3]      -- old lines a..bo became a..bn
+  local n, delta = #lines, bn - bo
+  if n ~= c.n + delta or a > n + 1 then return render(buf) end
+  -- One line of margin on each side: marks of deleted lines collapse onto a
+  -- neighbour. A table is laid out as a whole, so start at the top of the block.
+  local from = math.max(1, math.min(a - 1, n))
+  while from > 1 and is_table_row(lines[from - 1]) do from = from - 1 end
+  local st, levels, hd, last = decorate(buf, lines, from, math.min(n, bn + 1), c.st[from] or 0,
+    { st = c.st, delta = delta })
+  for i = 1, from - 1 do st[i], levels[i], hd[i] = c.st[i], c.levels[i], c.hd[i] end
+  for i = last + 1, n do
+    local o = i - delta
+    st[i], levels[i], hd[i] = c.st[o], c.levels[o], c.hd[o]
+  end
+  commit(buf, n, st, levels, hd)
 end
 
 -- ── Enable / disable / toggle ─────────────────────────────────────────────────
@@ -416,11 +540,108 @@ local function apply_win_opts(buf)
   end
 end
 
+-- ── Treesitter conceal_lines ──────────────────────────────────────────────────
+-- The markdown highlight queries hide fence rows with `conceal_lines`. With
+-- 'conceallevel' > 0 — which this preview sets — the highlighter then re-parses
+-- the buffer synchronously after every single edit to find out which rows are
+-- hidden: tens of milliseconds per keystroke in a long document. While the
+-- preview is on, the buffer gets a highlighter whose markdown query lacks those
+-- directives, and the fence rows are hidden with our own marks instead (same
+-- picture, no parse). Scoped to the buffer; the stock highlighter is put back on
+-- disable. Other markdown buffers are never touched.
+
+local ts_fix = true     -- test seam: false keeps the stock highlighter
+local ts_ours = {}      -- bufnr -> the highlighter installed here
+local md_query          -- markdown highlights minus conceal_lines; false = nothing to strip
+
+local function query_without_conceal_lines()
+  if md_query == nil then
+    local parts = {}
+    for _, file in ipairs(vim.treesitter.query.get_files('markdown', 'highlights')) do
+      local f = io.open(file, 'r')
+      if f then parts[#parts + 1] = f:read('*a'); f:close() end
+    end
+    local text, hits = table.concat(parts, ''):gsub('%(#set!%s+conceal_lines%s+"[^"]*"%)', '')
+    md_query = hits > 0 and text or false
+  end
+  return md_query
+end
+
+-- Make sure `buf` runs the stripped highlighter. True when it does (so fence
+-- rows are ours to hide); false when there is no markdown highlighter to replace.
+local function ts_take_over(buf)
+  local H = vim.treesitter.highlighter
+  local hl = H.active[buf]
+  if not hl then ts_ours[buf] = nil; return false end
+  if ts_ours[buf] == hl then return true end
+  if not ts_fix or hl.tree:lang() ~= 'markdown' then return false end
+  local query = query_without_conceal_lines()
+  if not query then return false end
+  local ok, mine = pcall(H.new, hl.tree, { queries = { markdown = query } })
+  if not ok then return false end
+  -- conceal_lines marks the stock highlighter left behind
+  local ts_ns = api.nvim_get_namespaces()['nvim.treesitter.highlighter']
+  if ts_ns then api.nvim_buf_clear_namespace(buf, ts_ns, 0, -1) end
+  ts_ours[buf] = mine
+  return true
+end
+
+local function ts_give_back(buf)
+  local mine = ts_ours[buf]
+  ts_ours[buf] = nil
+  local H = vim.treesitter.highlighter
+  if mine and H.active[buf] == mine then pcall(H.new, mine.tree) end
+end
+
+-- Bring the highlighter and our fence marks in line. True when the fence rows
+-- have to be decorated again (who hides them has changed).
+local function ts_sync(buf)
+  local ours = ts_take_over(buf) or nil
+  if ours == own_fences[buf] then return false end
+  own_fences[buf] = ours
+  return true
+end
+
+local attached = {}   -- bufnr -> true while on_lines is recording edits
+
+-- Record which rows change between renders (merged into one range per buffer).
+local function attach(buf)
+  if attached[buf] then return end
+  attached[buf] = true
+  api.nvim_buf_attach(buf, false, {
+    on_lines = function(_, _, _, first, last, new_last)
+      if not enabled[buf] then attached[buf] = nil; return true end
+      local d = dirty[buf]
+      if d == true then return end
+      if not d then
+        dirty[buf] = { first, last, new_last }
+      else
+        -- d[3] and this event's `last` are both in the text as it was just
+        -- before the event; everything from `last` on moves by new_last - last.
+        d[2] = d[2] + math.max(0, last - d[3])
+        d[3] = math.max(d[3], last) + (new_last - last)
+        d[1] = math.min(d[1], first)
+      end
+    end,
+    on_reload = function() dirty[buf] = true end,
+    on_detach = function()
+      attached[buf], dirty[buf], cache[buf] = nil, nil, nil
+      ts_ours[buf], own_fences[buf] = nil, nil
+    end,
+  })
+end
+
 function M.enable(buf)
   buf = buf or api.nvim_get_current_buf()
   enabled[buf] = true
+  attach(buf)
+  ts_sync(buf)
   render(buf)
   apply_win_opts(buf)
+  -- Treesitter may be started for this buffer only after us (FileType order).
+  vim.schedule(function()
+    if enabled[buf] and api.nvim_buf_is_valid(buf) and ts_sync(buf) then render(buf) end
+  end)
 end
 
 function M.disable(buf)
@@ -428,8 +649,19 @@ function M.disable(buf)
   enabled[buf] = nil
   api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   has_details[buf] = false
+  cache[buf], dirty[buf] = nil, nil
+  ts_give_back(buf)
+  own_fences[buf] = nil
   apply_win_opts(buf)   -- restores conceal + fold settings
 end
+
+-- test seams
+M._render = render
+M._update = update
+M._fold_levels = function(buf) return fold_levels[buf] end
+M._ts_fix = function(on) ts_fix = on end
+M._ts_ours = function(buf) return ts_ours[buf] end
+M._hide_fences = function(buf, on) own_fences[buf] = on or nil end
 
 function M.toggle(buf)
   buf = buf or api.nvim_get_current_buf()
@@ -712,13 +944,20 @@ function M.setup()
       if not enabled[a.buf] then return end
       if timer then timer:stop() end
       timer = vim.defer_fn(function()
-        if enabled[a.buf] then render(a.buf); apply_win_opts(a.buf) end
+        if enabled[a.buf] then
+          if ts_sync(a.buf) then render(a.buf) else update(a.buf) end
+          apply_win_opts(a.buf)
+        end
       end, 150)
     end,
   })
   -- Restore conceal when returning to an enabled buffer's window.
   api.nvim_create_autocmd('BufWinEnter', {
-    callback = function(a) if enabled[a.buf] then apply_win_opts(a.buf) end end,
+    callback = function(a)
+      if not enabled[a.buf] then return end
+      if ts_sync(a.buf) then render(a.buf) end
+      apply_win_opts(a.buf)
+    end,
   })
 end
 

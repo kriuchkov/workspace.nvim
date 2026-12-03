@@ -13,25 +13,44 @@ local SEV = {
   [vim.diagnostic.severity.HINT]  = { ic = vim.fn.nr2char(0xf059), hl = 'DiagnosticHint' },
 }
 
+-- What makes a row "the same diagnostic" across re-renders.
+local function ident(d)
+  return table.concat({ d.bufnr, d.lnum, d.col, d.severity or 0, d.message or '' }, '\0')
+end
+
 local function render()
   if not (S.buf and api.nvim_buf_is_valid(S.buf)) then return end
+  -- The selection follows the diagnostic, not the row number: a re-render that
+  -- inserts rows above must not silently move the cursor onto another item.
+  local keep
+  if S.win and api.nvim_win_is_valid(S.win) then
+    local cur = S.items[api.nvim_win_get_cursor(S.win)[1]]
+    keep = cur and cur.id
+  end
   local all = vim.diagnostic.get(nil)
   table.sort(all, function(a, b)
     if a.bufnr ~= b.bufnr then return a.bufnr < b.bufnr end
     return a.lnum < b.lnum
   end)
   local lines, hls = {}, {}
+  local names, keep_row = {}, nil   -- file tail per buffer: one lookup, not one per row
   S.items = {}
   if #all == 0 then
     lines = { '  No diagnostics' }
   else
     for _, d in ipairs(all) do
       local sev  = SEV[d.severity] or SEV[vim.diagnostic.severity.INFO]
-      local file = vim.fn.fnamemodify(api.nvim_buf_get_name(d.bufnr), ':t')
+      local file = names[d.bufnr]
+      if not file then
+        file = vim.fn.fnamemodify(api.nvim_buf_get_name(d.bufnr), ':t')
+        names[d.bufnr] = file
+      end
       local msg  = (d.message or ''):gsub('%s*\n%s*', ' ')
       lines[#lines + 1] = string.format('%s %s:%d  %s', sev.ic, file, d.lnum + 1, msg)
       hls[#lines]       = { hl = sev.hl, w = #sev.ic }
-      S.items[#lines]   = { bufnr = d.bufnr, lnum = d.lnum, col = d.col }
+      local id = ident(d)
+      S.items[#lines]   = { bufnr = d.bufnr, lnum = d.lnum, col = d.col, id = id }
+      if id == keep and not keep_row then keep_row = #lines end
     end
   end
   vim.bo[S.buf].modifiable = true
@@ -41,6 +60,20 @@ local function render()
   for i, h in pairs(hls) do
     api.nvim_buf_add_highlight(S.buf, ns, h.hl, i - 1, 0, h.w)
   end
+  if keep_row then pcall(api.nvim_win_set_cursor, S.win, { keep_row, 0 }) end
+end
+
+-- A language server publishes diagnostics file by file: one DiagnosticChanged
+-- per buffer, dozens in a row. Render once after the burst, not once per event.
+local RENDER_DELAY = 80
+local render_timer
+
+local function schedule_render()
+  render_timer = render_timer or vim.uv.new_timer()
+  render_timer:stop()
+  render_timer:start(RENDER_DELAY, 0, vim.schedule_wrap(function()
+    if S.win and api.nvim_win_is_valid(S.win) then render() end
+  end))
 end
 
 local function editor_win()
@@ -132,8 +165,12 @@ end
 api.nvim_create_autocmd('DiagnosticChanged', {
   group = api.nvim_create_augroup('cs_diagpanel', { clear = true }),
   callback = function()
-    if S.win and api.nvim_win_is_valid(S.win) then render() end
+    if S.win and api.nvim_win_is_valid(S.win) then schedule_render() end
   end,
 })
+
+-- test seam
+M._render = render
+M._items  = function() return S.items end
 
 return M

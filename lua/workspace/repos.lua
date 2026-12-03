@@ -5,6 +5,7 @@
 local M = {}
 
 local api, fn, uv = vim.api, vim.fn, vim.uv
+local git = require('workspace.git')
 
 local MANIFEST     = '.workspace/workspace.json'
 local OLD_MANIFEST = '.claudespace/workspace.json'   -- pre-rename; still read for back-compat
@@ -44,20 +45,50 @@ local function find_root(start)
 end
 
 -- Depth-limited scan for git repos under root (fallback when no manifest).
-local function scan_repos(root)
-  local out = fn.systemlist({
-    'find', root, '-maxdepth', '4', '-name', '.git', '-not', '-path', '*/node_modules/*',
-  })
+local function scan_cmd(root)
+  return { 'find', root, '-maxdepth', '4', '-name', '.git', '-not', '-path', '*/node_modules/*' }
+end
+
+local function scan_dirs(root, lines)
   -- find exits non-zero when it merely could not read one directory, and its
   -- complaints are mixed into the output: keep the hits, drop the rest.
   local dirs = {}
-  for _, g in ipairs(out) do
+  for _, g in ipairs(lines) do
     if g:sub(1, 1) == '/' and g:sub(-5) == '/.git' then
       local d = strip_slash(fn.fnamemodify(g, ':h'))
       if d ~= root then table.insert(dirs, d) end
     end
   end
+  table.sort(dirs)
   return dirs
+end
+
+-- Blocking scan — only for the one-shot :WorkspaceInit, which needs the answer.
+local function scan_repos(root)
+  return scan_dirs(root, fn.systemlist(scan_cmd(root)))
+end
+
+-- The same scan without blocking (it walks the whole tree: tens of ms in a big
+-- repo, at startup). Results are remembered per root; `cb(dirs)` is called on
+-- the main loop when a scan that was started here lands.
+local SCAN_TTL = 2000   -- ms; a :cd storm / workspace switch re-loads several times
+local scans = {}        -- root -> { dirs, ts, cbs }
+
+local function scan_async(root, cb)
+  local sc = scans[root]
+  if not sc then sc = {}; scans[root] = sc end
+  if sc.cbs then sc.cbs[#sc.cbs + 1] = cb return end           -- already running
+  if sc.dirs and (uv.hrtime() / 1e6 - sc.ts) < SCAN_TTL then return end
+  sc.cbs = { cb }
+  local function done(lines)
+    local cbs = sc.cbs
+    sc.dirs, sc.ts, sc.cbs = scan_dirs(root, lines), uv.hrtime() / 1e6, nil
+    for _, f in ipairs(cbs) do f(sc.dirs) end
+  end
+  local ok = pcall(vim.system, scan_cmd(root), { text = true }, vim.schedule_wrap(function(res)
+    done(vim.split((res.stdout or '') .. '\n' .. (res.stderr or ''), '\n', { trimempty = true }))
+  end))
+  if not ok then vim.schedule(function() done({}) end) end
 end
 
 local function make_member(root, abspath, group_override)
@@ -105,6 +136,27 @@ end
 
 -- ── Load ──────────────────────────────────────────────────────────────────────
 
+local function set_members(root, members)
+  sort_members(members)
+  state.root     = root
+  state.members  = members
+  state.loaded   = true
+  state.status   = {}
+  state.purpose  = {}
+  state.depgraph = nil
+  state.active   = nil
+  state.gen      = (state.gen or 0) + 1   -- answers for an older list are dropped
+  M.refresh_active(true)
+end
+
+local function same_paths(members, dirs)
+  if #members ~= #dirs then return false end
+  local have = {}
+  for _, m in ipairs(members) do have[m.abspath] = true end
+  for _, d in ipairs(dirs) do if not have[d] then return false end end
+  return true
+end
+
 function M.load()
   local cwd  = fn.getcwd()
   local root = find_root(cwd)
@@ -116,25 +168,27 @@ function M.load()
     members = resolve_manifest(root, mf)
     state.implicit = false
   else
-    -- No manifest: treat cwd (or its git root) as the workspace and scan.
+    -- No manifest: treat cwd (or its git root) as the workspace and scan. The
+    -- scan runs in the background: start from the last known result for this
+    -- root (none = no nested repos, the common case) and switch if it differs.
     root = strip_slash(fn.fnamemodify(cwd, ':p'))
     state.name = fn.fnamemodify(root, ':t')
     members = {}
-    for _, d in ipairs(scan_repos(root)) do
+    for _, d in ipairs(scans[root] and scans[root].dirs or {}) do
       table.insert(members, make_member(root, d))
     end
     state.implicit = true
+    scan_async(root, function(dirs)
+      -- A different workspace (or a manifest) may be loaded by now.
+      if state.root ~= root or not state.implicit then return end
+      if same_paths(state.members, dirs) then return end
+      local found = {}
+      for _, d in ipairs(dirs) do found[#found + 1] = make_member(root, d) end
+      set_members(root, found)   -- fires ClaudespaceRepoChanged: views re-render
+    end)
   end
 
-  sort_members(members)
-  state.root     = root
-  state.members  = members
-  state.loaded   = true
-  state.status   = {}
-  state.purpose  = {}
-  state.depgraph = nil
-  state.active   = nil
-  M.refresh_active(true)
+  set_members(root, members)
   return members
 end
 
@@ -330,46 +384,37 @@ end
 -- Asynchronously refresh a repo's git status, then redraw the winbar and tell
 -- listeners (User CSRepoStatus) so views drawn from the cache can re-render.
 -- `force` skips the TTL (after a save / focus regain the cache is known stale).
+-- The process itself is shared with every other view of that repo (git layer).
 function M.refresh_status(member, force)
   if not member then return end
   local cached = state.status[member.abspath]
-  if cached and (cached.pending or (not force and (uv.now() - cached.ts) < STATUS_TTL)) then
-    return
+  if cached then
+    -- A forced refresh is not satisfied by an answer already on its way (it
+    -- may predate the change), only by another forced one.
+    if force and cached.forced then return end
+    if not force and (cached.pending or (uv.now() - cached.ts) < STATUS_TTL) then return end
   end
   cached = cached or { branch = '', ahead = 0, behind = 0, dirty = 0, ts = 0 }
   cached.pending = true
+  cached.forced  = force or cached.forced
   state.status[member.abspath] = cached
-  local spawned = pcall(vim.system,
-    { 'git', '-C', member.abspath, 'status', '--porcelain=v1', '--branch' },
-    { text = true },
-    vim.schedule_wrap(function(res)
-      local st = { branch = '', ahead = 0, behind = 0, dirty = 0, ts = uv.now() }
-      if res.code == 0 then
-        local lines = vim.split(res.stdout or '', '\n', { trimempty = true })
-        for i, line in ipairs(lines) do
-          if i == 1 and line:sub(1, 2) == '##' then
-            local head = line:sub(4)  -- text after "## "
-            if head:match('^No commits yet on ') then
-              st.branch = head:gsub('^No commits yet on ', '')
-            elseif head:match('%(no branch%)') then
-              st.branch = 'detached'
-            else
-              -- "<branch>...<upstream> [ahead N]"; the branch itself may contain dots
-              st.branch = head:match('^(.-)%.%.%.') or head:match('^(%S+)') or ''
-            end
-            st.ahead  = tonumber(line:match('ahead (%d+)'))  or 0
-            st.behind = tonumber(line:match('behind (%d+)')) or 0
-          elseif line ~= '' then
-            st.dirty = st.dirty + 1
-          end
-        end
-      end
-      state.status[member.abspath] = st
-      pcall(vim.cmd, 'redrawstatus!')
-      pcall(api.nvim_exec_autocmds, 'User', { pattern = 'CSRepoStatus', modeline = false })
-    end)
-  )
-  if not spawned then cached.pending = nil end
+  local gen = state.gen
+  local function apply(res)
+    -- The member list may have been reloaded (other workspace) meanwhile.
+    if state.gen ~= gen then return end
+    local st = { branch = '', ahead = 0, behind = 0, dirty = 0, ts = uv.now() }
+    if res and res.ok then
+      st.branch = res.detached and 'detached' or res.branch
+      st.ahead, st.behind, st.dirty = res.ahead, res.behind, #res.entries
+    end
+    state.status[member.abspath] = st
+    pcall(vim.cmd, 'redrawstatus!')
+    pcall(api.nvim_exec_autocmds, 'User', { pattern = 'CSRepoStatus', modeline = false })
+  end
+  local res, refreshing = git.status(member.abspath,
+    { force = force or nil, max_age = STATUS_TTL }, apply)
+  -- Fresh in the shared cache already (another view just fetched it).
+  if not refreshing then vim.schedule(function() apply(res) end) end
 end
 
 -- ── Manifest authoring ────────────────────────────────────────────────────────

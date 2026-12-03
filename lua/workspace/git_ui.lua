@@ -7,6 +7,7 @@ local M = {}
 
 local api = vim.api
 local fn  = vim.fn
+local G   = require('workspace.git')
 local ns  = api.nvim_create_namespace('cs_gitui')
 
 local _mini_icons_ok, MiniIcons = pcall(require, 'mini.icons')
@@ -33,11 +34,10 @@ local function is_git_repo(abspath)
   return vim.uv.fs_stat(abspath .. '/.git') ~= nil
 end
 
--- Short TTL cache (shared idea with repo_status below): render() runs on every
--- fold/cursor keystroke, and a fold doesn't change the file list — without this,
--- `h`/`l`/header-<CR> each spawn a blocking `git status`. Cleared on r/s/commit.
+-- render() runs on every fold/cursor keystroke, and a fold doesn't change the
+-- file list: a status younger than this is drawn as is, an older one is drawn
+-- and refreshed in the background. r/s/commit force a refresh.
 local STATUS_TTL_MS = 2000
-local _parse_cache = {}
 
 -- Run git in `cwd` without a shell; returns (code, stdout, stderr).
 local function git(cwd, args)
@@ -53,100 +53,62 @@ local function git_err(out, err)
   return msg ~= '' and msg or 'git failed'
 end
 
--- Parse `git status --porcelain=v1 -z`. The NUL-separated form is the only one
--- that carries paths verbatim: the line form C-quotes non-ASCII names, spaces
--- and quotes. A rename/copy entry is followed by a second field holding the
--- original path. Each entry: { x, y, path, orig?, dir? } (path repo-relative).
-function M.parse_status_z(out)
-  local fields = vim.split(out or '', '\0', { plain = true })
-  local entries, i = {}, 1
-  while i <= #fields do
-    local f = fields[i]
-    if #f >= 4 then
-      local e = { x = f:sub(1, 1), y = f:sub(2, 2), path = f:sub(4) }
-      if e.x == 'R' or e.x == 'C' or e.y == 'R' or e.y == 'C' then
-        e.orig = fields[i + 1]
-        i = i + 1
-      end
-      -- An untracked directory is listed as `dir/`.
-      if e.path:sub(-1) == '/' then e.path, e.dir = e.path:sub(1, -2), true end
-      entries[#entries + 1] = e
-    end
-    i = i + 1
-  end
-  return entries
+-- The `-z` status parser and the blocking entry list live in the shared git
+-- layer; re-exported here for the diff view and existing callers.
+M.parse_status_z = G.parse_status_z
+M.status_entries = G.status_entries
+
+-- Both panels show the same repo state, so an action in either one (or a save,
+-- a focus return, a finished terminal job) repaints both.
+local refresh = {}
+
+-- Statuses arrive asynchronously, several repos in one burst: one repaint.
+local repaint_pending = false
+local function repaint()
+  if repaint_pending then return end
+  repaint_pending = true
+  vim.schedule(function()
+    repaint_pending = false
+    if refresh.repos   then refresh.repos()   end
+    if refresh.changes then refresh.changes() end
+  end)
 end
 
--- Status entries for the repo at `cwd`; nil when it is not a git repository.
-function M.status_entries(cwd)
-  local code, out = git(cwd, { 'status', '--porcelain=v1', '-z' })
-  if code ~= 0 then return nil end
-  return M.parse_status_z(out)
+-- True while refresh_all re-renders: the repos are known to have changed, so
+-- every status drawn in that pass is fetched again whatever its age.
+local _force = false
+
+-- Last known status of `root` for drawing now (nil before the first answer);
+-- a missing / old / forced one is fetched in the background and repaints.
+local function fetch(root)
+  return (G.status(root, { max_age = STATUS_TTL_MS, force = _force or nil, delay = 0 }, repaint))
 end
 
--- Staged / unstaged file lists for one repo.
+-- Staged / unstaged file lists for one repo; nil until its status is known.
 local function parse_status(cwd)
-  local cached = _parse_cache[cwd]
-  if cached and (vim.uv.now() - cached.ts) < STATUS_TTL_MS then
-    return cached.unstaged, cached.staged
-  end
+  local res = fetch(cwd)
+  if not res then return nil end
   local unstaged, staged = {}, {}
-  for _, e in ipairs(M.status_entries(cwd) or {}) do
-    if e.x ~= ' ' and e.x ~= '?' and e.x ~= '!' then
+  for _, e in ipairs(res.entries) do
+    if e.x ~= ' ' and e.x ~= '?' then
       table.insert(staged,   { status = e.x, path = e.path, orig = e.orig, dir = e.dir })
     end
     if e.y ~= ' ' then
       table.insert(unstaged, { status = e.y, path = e.path, orig = e.orig, dir = e.dir })
     end
   end
-  _parse_cache[cwd] = { ts = vim.uv.now(), unstaged = unstaged, staged = staged }
   return unstaged, staged
 end
 
--- `git rev-parse --show-toplevel` for `dir` (hits cached; nil outside a repository).
-local _toplevel = {}
-local function toplevel(dir)
-  if not _toplevel[dir] then
-    local code, out = git(dir, { 'rev-parse', '--show-toplevel' })
-    local top = vim.trim(out)
-    if code ~= 0 or top == '' then return nil end
-    _toplevel[dir] = top
-  end
-  return _toplevel[dir]
-end
+-- Repository root for `dir` (nil outside a repository) — a filesystem lookup.
+local function toplevel(dir) return G.root(dir) end
 
--- build_repos calls repo_status for every visible repo on each render (fold,
--- cursor, refresh); a short TTL cache avoids re-spawning `git status` N times
--- per interaction. Explicit refresh (r / F) clears it.
-local _status_cache = {}
-local function clear_status_cache() _status_cache = {}; _parse_cache = {} end
-
--- Lightweight, synchronous per-repo status: branch + dirty/ahead/behind.
+-- Per-repo status line data: branch + dirty/ahead/behind; nil until known.
 local function repo_status(abspath)
-  local now = vim.uv.now()
-  local cached = _status_cache[abspath]
-  if cached and (now - cached.ts) < STATUS_TTL_MS then return cached.st end
-
-  local out = fn.system('git -C ' .. fn.shellescape(abspath)
-                      .. ' status --porcelain=v1 --branch 2>/dev/null')
-  local st = { branch = '', ahead = 0, behind = 0, dirty = 0 }
-  for line in out:gmatch('[^\n]+') do
-    if line:sub(1, 2) == '##' then
-      local head = line:sub(4)
-      if head:match('^No commits yet on ') then
-        st.branch = head:gsub('^No commits yet on ', '')
-      else
-        st.branch = head:match('^(.-)%.%.%.') or head:match('^([^%s]+)') or head
-        st.upstream = head:match('%.%.%.(%S+)')
-      end
-      st.ahead  = tonumber(line:match('ahead (%d+)'))  or 0
-      st.behind = tonumber(line:match('behind (%d+)')) or 0
-    else
-      st.dirty = st.dirty + 1
-    end
-  end
-  _status_cache[abspath] = { st = st, ts = now }
-  return st
+  local res = fetch(abspath)
+  if not res then return nil end
+  return { branch = res.detached and 'HEAD' or res.branch, upstream = res.upstream,
+           ahead = res.ahead, behind = res.behind, dirty = #res.entries }
 end
 
 -- ── buffer render helper ───────────────────────────────────────────────────────
@@ -164,13 +126,14 @@ local function paint(buf, lines, hls)
   end
 end
 
--- Both panels show the same repo state, so an action in either one (or a save,
--- a focus return, a finished terminal job) repaints both.
-local refresh = {}
 local function refresh_all()
-  clear_status_cache()
-  if refresh.repos   then refresh.repos()   end
-  if refresh.changes then refresh.changes() end
+  _force = true
+  local ok, err = pcall(function()
+    if refresh.repos   then refresh.repos()   end
+    if refresh.changes then refresh.changes() end
+  end)
+  _force = false
+  if not ok then error(err, 0) end
 end
 
 -- ── REPOSITORIES overview (sidebar) ────────────────────────────────────────────
@@ -240,11 +203,11 @@ local function build_repos(selected)
       local folded   = collapsed[n.path] or false
       local indent   = '  ' .. string.rep('  ', depth)
       if n.is_repo then
-        local st   = repo_status(n.abspath)  -- subprocess only for visible rows
-        local info = st.branch
+        local st   = repo_status(n.abspath)  -- fetched only for visible rows
+        local info = not st and '…' or (st.branch
           .. (st.dirty  > 0 and (' ●' .. st.dirty)  or '')
           .. (st.ahead  > 0 and (' ↑' .. st.ahead)  or '')
-          .. (st.behind > 0 and (' ↓' .. st.behind) or '')
+          .. (st.behind > 0 and (' ↓' .. st.behind) or ''))
         -- Foldable repo: chevron. Leaf repo: selection mark.
         local chev = has_kids and (folded and '▸ ' or '▾ ')
                   or ((n.abspath == selected) and '▸ ' or '  ')
@@ -540,11 +503,16 @@ local function build_changes(cwd, width)
   add('')
 
   local unstaged, staged = parse_status(cwd)
-  section('staged',   'STAGED CHANGES', staged,   'CSGit')
-  section('unstaged', 'CHANGES',        unstaged, 'CSWinbarDir')
-  if #unstaged == 0 and #staged == 0 then
-    add('  (working tree clean)', 'Comment')
+  if not unstaged then
+    add('  …', 'Comment')   -- first status still on its way; repaints when it lands
     add('')
+  else
+    section('staged',   'STAGED CHANGES', staged,   'CSGit')
+    section('unstaged', 'CHANGES',        unstaged, 'CSWinbarDir')
+    if #unstaged == 0 and #staged == 0 then
+      add('  (working tree clean)', 'Comment')
+      add('')
+    end
   end
 
   add('  <CR> open   s stage   d diff   D split', 'CSInfo')
@@ -898,8 +866,8 @@ function M.show_changes(cwd)
       vim.notify('Push already running', vim.log.levels.INFO)
       return
     end
-    clear_status_cache()
-    local st = repo_status(cwd)
+    -- The prompt states what is about to be pushed: that has to be current.
+    local st = G.status_sync(cwd)
     local what = ('Push %s → %s (%d ahead)?'):format(
       st.branch ~= '' and st.branch or 'HEAD', st.upstream or 'no upstream', st.ahead)
     if fn.confirm(what, '&Push\n&Cancel', 2) ~= 1 then return end

@@ -346,10 +346,8 @@ end
 function M.diff_current()
   local abs = fn.expand('%:p')
   if abs == '' then vim.notify('No file in buffer', vim.log.levels.WARN) return end
-  local cwd = fn.systemlist({ 'git', '-C', fn.expand('%:p:h'), 'rev-parse', '--show-toplevel' })[1]
-  -- systemlist captures stderr, so a failed rev-parse yields the "fatal: …" line,
-  -- not '' — gate on the exit code, else it'd become a bogus cwd.
-  if vim.v.shell_error ~= 0 or not cwd or cwd == '' then
+  local cwd = require('workspace.git').root(abs)
+  if not cwd then
     vim.notify('Not a git repo', vim.log.levels.WARN) return
   end
   local rel = fn.fnamemodify(abs, ':.')
@@ -458,9 +456,8 @@ local function repo_root(dir)
     local ok, repos = pcall(require, 'workspace.repos')
     dir = (ok and repos.active_cwd()) or fn.getcwd()
   end
-  local top = fn.systemlist({ 'git', '-C', dir, 'rev-parse', '--show-toplevel' })[1]
-  -- On failure systemlist returns the "fatal: …" stderr line, not a path.
-  if vim.v.shell_error ~= 0 or not top or top == '' then
+  local top = require('workspace.git').root(dir)
+  if not top then
     vim.notify('Not a git repository: ' .. fn.fnamemodify(dir, ':~'), vim.log.levels.WARN)
     return nil
   end
