@@ -117,21 +117,23 @@ local CFG = {
   tests = { verbose = false },
 }
 
-local function ask_args()
+-- Esc (nil input) aborts the launch instead of starting with a bogus empty
+-- argument; an empty answer means "none".
+local function ask_list(prompt)
   return coroutine.create(function(co)
-    vim.ui.input({ prompt = 'Args: ' }, function(input)
-      coroutine.resume(co, vim.split(input or '', ' '))
+    vim.ui.input({ prompt = prompt }, function(input)
+      if input == nil then
+        coroutine.resume(co, require('dap').ABORT)
+      else
+        coroutine.resume(co, vim.split(input, '%s+', { trimempty = true }))
+      end
     end)
   end)
 end
 
-local function ask_flags(cfg)
-  return coroutine.create(function(co)
-    vim.ui.input({ prompt = 'Build flags: ' }, function(input)
-      coroutine.resume(co, vim.split(input or '', ' '))
-    end)
-  end)
-end
+local function ask_args() return ask_list 'Args: ' end
+
+local function ask_flags() return ask_list 'Build flags: ' end
 
 local function pick_process()
   local filter = ''

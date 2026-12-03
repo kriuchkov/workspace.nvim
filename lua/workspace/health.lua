@@ -15,7 +15,8 @@ M.check = function()
     local version = vim.trim(vim.fn.system 'claude --version 2>/dev/null')
     vim.health.ok('claude CLI found: ' .. (version ~= '' and version or 'unknown version'))
   else
-    vim.health.error('claude CLI not found', {
+    -- A warning, not an error: the AI helpers are optional.
+    vim.health.warn('claude CLI not found — AI helpers unavailable (optional)', {
       'Install from: https://docs.anthropic.com/en/docs/claude-code',
     })
   end

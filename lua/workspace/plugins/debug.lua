@@ -1,8 +1,17 @@
 local map = vim.keymap.set
 
+-- One failed clone (offline first run, a moved repo) must not abort the rest of
+-- startup: vim.pack.add raises for the whole call.
+local function pack_add(specs)
+  local ok, err = pcall(vim.pack.add, specs)
+  if not ok then
+    vim.notify('workspace: plugin install failed\n' .. tostring(err), vim.log.levels.WARN)
+  end
+end
+
 -- ── nvim-dap ──────────────────────────────────────────────────────────────────
 
-vim.pack.add {
+pack_add {
   'https://github.com/mfussenegger/nvim-dap',
   'https://github.com/nvim-neotest/nvim-nio',   -- dap-ui dependency
   'https://github.com/rcarriga/nvim-dap-ui',
@@ -46,6 +55,8 @@ require('workspace.dap.virtual_text').setup {
   commented     = false,
   virt_text_pos = 'eol',
   all_frames    = false,
+  -- Values shown while the program runs are stale and read as current.
+  clear_on_continue = true,
   highlight_changed_variables = true,
 }
 
@@ -123,7 +134,7 @@ vim.fn.sign_define('DapLogPoint',            { text = '◉', texthl = 'Diagnosti
 
 -- ── neotest ───────────────────────────────────────────────────────────────────
 
-vim.pack.add {
+pack_add {
   'https://github.com/nvim-neotest/neotest',
 }
 

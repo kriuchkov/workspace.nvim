@@ -1,5 +1,14 @@
 local map = vim.keymap.set
 
+-- One failed clone (offline first run, a moved repo) must not abort the rest of
+-- startup: vim.pack.add raises for the whole call.
+local function pack_add(specs)
+  local ok, err = pcall(vim.pack.add, specs)
+  if not ok then
+    vim.notify('workspace: plugin install failed\n' .. tostring(err), vim.log.levels.WARN)
+  end
+end
+
 -- ── Diagnostics & panels (native) ─────────────────────────────────────────────
 -- No external plugin: the structured diagnostics/symbols lists are our own
 -- sidebar panels (diag_panel / outline), and quickfix / location lists are
@@ -26,7 +35,7 @@ map('n', '<leader>xL', '<cmd>lopen<cr>',          { desc = 'Location list', sile
 -- ── grug-far ──────────────────────────────────────────────────────────────────
 -- Search & replace across the project with live preview before applying.
 
-vim.pack.add { 'https://github.com/MagicDuck/grug-far.nvim' }
+pack_add { 'https://github.com/MagicDuck/grug-far.nvim' }
 if pcall(require, 'grug-far') then
   require('grug-far').setup {
     headerMaxWidth = 80,
