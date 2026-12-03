@@ -1,6 +1,7 @@
 -- Bootstrap all workspace custom modules.
 -- Runs after plugins/ui.lua so icons and theme are already active.
 
+require('workspace.shell').setup()
 require('workspace.repos').setup()
 require('workspace.tabline').setup()
 require('workspace.filetree').setup()

@@ -52,8 +52,33 @@ after_each(function()
   vim.cmd('cd ' .. vim.fn.fnameescape(orig_cwd))
   vim.fn.delete(wdir,    'rf')
   vim.fn.delete(projdir, 'rf')
-  ws._current = nil
+  ws._current   = nil
+  ws._ws_launch = nil
+  ws._dropped   = nil
+  ws._deleted   = {}
 end)
+
+local function ws_files()
+  return vim.fn.glob(wdir .. '/ws_*.json', true, true)
+end
+
+local function with_confirm(answer, fn_)
+  local orig, asked = vim.fn.confirm, 0
+  vim.fn.confirm = function() asked = asked + 1; return answer end
+  local ok, err = pcall(fn_)
+  vim.fn.confirm = orig
+  assert(ok, err)
+  return asked
+end
+
+local function capture_notify(fn_)
+  local got, orig = {}, vim.notify
+  vim.notify = function(msg, level) table.insert(got, { msg = msg, level = level }) end
+  local ok, err = pcall(fn_)
+  vim.notify = orig
+  assert(ok, err)
+  return got
+end
 
 -- ── save() ────────────────────────────────────────────────────────────────────
 
@@ -348,6 +373,179 @@ describe('workspace delete()', function()
     vim.fn.confirm = orig
     assert.equals(1, vim.fn.filereadable(wdir .. '/ws_keep.json'))
   end)
+
+  it('reports an unknown name instead of "deleting" it', function()
+    local asked
+    local notes = capture_notify(function()
+      asked = with_confirm(1, function() ws.delete('aurora') end)
+    end)
+    assert.equals(0, asked)
+    assert.equals(1, #notes)
+    assert.is_truthy(notes[1].msg:find('not found'))
+  end)
 end) -- describe workspace delete()
+
+-- ── snapshot filenames ────────────────────────────────────────────────────────
+
+describe('workspace snapshot filenames', function()
+  it('keeps the plain path for names made of [%w-_]', function()
+    ws.save('orbit-1_a', true)
+    assert.equals(1, vim.fn.filereadable(wdir .. '/ws_orbit-1_a.json'))
+  end)
+
+  it('gives names that only differ in sanitised characters their own file', function()
+    vim.cmd('edit ' .. vim.fn.fnameescape(projdir .. '/a.lua'))
+    ws.save('orbit vega', true)
+    vim.cmd('edit ' .. vim.fn.fnameescape(projdir .. '/b.lua'))
+    ws.save('orbit_vega', true)
+    assert.equals(2, #ws_files())
+    assert.are_not.equal(ws._get_ws_file('orbit vega'), ws._get_ws_file('orbit_vega'))
+
+    local data = vim.fn.json_decode(
+      table.concat(vim.fn.readfile(ws._get_ws_file('orbit vega')), ''))
+    assert.equals('orbit vega', data.name)
+    assert.is_truthy(data.active:find('a%.lua'))
+  end)
+
+  it('does not collide for non-ASCII names of equal length', function()
+    ws.save('lyra α', true)
+    ws.save('lyra β', true)
+    assert.equals(2, #ws_files())
+  end)
+
+  it('still reads a snapshot written under the old sanitised name', function()
+    vim.fn.writefile({ vim.fn.json_encode {
+      name = 'nova nebula', cwd = projdir, files = { projdir .. '/a.lua' },
+      active = projdir .. '/a.lua',
+    } }, wdir .. '/ws_nova_nebula.json')
+
+    assert.equals(wdir .. '/ws_nova_nebula.json', ws._get_ws_file('nova nebula'))
+    ws.load('nova nebula')
+    assert.equals('nova nebula', ws._current)
+    assert.is_truthy(vim.api.nvim_buf_get_name(0):find('a%.lua'))
+  end)
+
+  it('does not mistake another workspace\'s file for a legacy one', function()
+    ws.save('nova_nebula', true)   -- plain name: lives at the legacy path of "nova nebula"
+    ws._current = nil
+    local notes = capture_notify(function() ws.load('nova nebula') end)
+    assert.is_nil(ws._current)
+    assert.is_truthy(notes[1].msg:find('not found'))
+  end)
+
+  it('moves a legacy snapshot to the new path on save', function()
+    vim.fn.writefile({ vim.fn.json_encode { name = 'nova nebula', cwd = projdir, files = {}, active = '' } },
+      wdir .. '/ws_nova_nebula.json')
+    ws.save('nova nebula', true)
+    assert.equals(0, vim.fn.filereadable(wdir .. '/ws_nova_nebula.json'))
+    assert.equals(1, #ws_files())
+  end)
+end)
+
+-- ── exit autosave ─────────────────────────────────────────────────────────────
+
+describe('workspace exit autosave', function()
+  it('saves nothing for a session that is not a workspace launch', function()
+    -- `nvim <file>` / git commit editor: no workspace loaded, argv is a file
+    ws._ws_launch = false
+    vim.cmd('edit ' .. vim.fn.fnameescape(projdir .. '/a.lua'))
+    ws._autosave()
+    assert.equals(0, #ws_files())
+    assert.is_nil(ws._read_last())
+  end)
+
+  it('does not overwrite the project snapshot from a single-file session', function()
+    vim.cmd('edit ' .. vim.fn.fnameescape(projdir .. '/a.lua'))
+    vim.cmd('edit ' .. vim.fn.fnameescape(projdir .. '/b.lua'))
+    ws.save(nil, true)                      -- the project's snapshot: 2 files
+    local name = ws._current
+    close_all_bufs()
+    ws._current, ws._ws_launch = nil, false -- next session: `nvim a.lua`
+    vim.cmd('edit ' .. vim.fn.fnameescape(projdir .. '/a.lua'))
+    ws._autosave()
+    local data = vim.fn.json_decode(
+      table.concat(vim.fn.readfile(ws._get_ws_file(name)), ''))
+    assert.equals(2, #data.files)
+  end)
+
+  it('saves under the cwd name for a workspace launch', function()
+    ws._ws_launch = true
+    ws._autosave()
+    assert.equals(vim.fn.fnamemodify(projdir, ':t'), ws._current)
+    assert.equals(1, #ws_files())
+  end)
+
+  it('always saves the workspace that is loaded', function()
+    ws.save('orbit', true)
+    ws._ws_launch = false
+    vim.cmd('edit ' .. vim.fn.fnameescape(projdir .. '/b.lua'))
+    ws._autosave()
+    local data = vim.fn.json_decode(table.concat(vim.fn.readfile(wdir .. '/ws_orbit.json'), ''))
+    assert.is_truthy(data.active:find('b%.lua'))
+  end)
+
+  it('does not resurrect a workspace deleted in this session', function()
+    ws._ws_launch = true
+    ws.save(nil, true)                      -- default name = cwd basename
+    with_confirm(1, function() ws.delete(ws._current) end)
+    ws._autosave()
+    assert.equals(0, #ws_files())
+    assert.same({}, ws.list())
+  end)
+
+  it('saves again once the user saves explicitly after a delete', function()
+    ws._ws_launch = true
+    ws.save('orbit', true)
+    with_confirm(1, function() ws.delete('orbit') end)
+    ws.save('orbit', true)
+    ws._autosave()
+    assert.equals(1, #ws_files())
+  end)
+end)
+
+-- ── load() safety ─────────────────────────────────────────────────────────────
+
+describe('workspace load() safety', function()
+  it('closes nothing when the saved directory no longer exists', function()
+    local gone = vim.fn.resolve(vim.fn.tempname())
+    vim.fn.mkdir(gone, 'p')
+    vim.cmd('cd ' .. vim.fn.fnameescape(gone))
+    ws.save('vega', true)
+    ws._current = nil
+    vim.cmd('cd ' .. vim.fn.fnameescape(projdir))
+    vim.fn.delete(gone, 'rf')
+
+    vim.cmd('edit ' .. vim.fn.fnameescape(projdir .. '/a.lua'))
+    local notes = capture_notify(function() ws.load('vega') end)
+
+    assert.equals(projdir, vim.fn.getcwd())
+    assert.is_nil(ws._current)
+    assert.is_truthy(vim.tbl_contains(listed_paths(), projdir .. '/a.lua'))
+    assert.equals(vim.log.levels.ERROR, notes[1].level)
+  end)
+
+  it('keeps the window when the shown buffer is closed by a switch', function()
+    vim.cmd('edit ' .. vim.fn.fnameescape(projdir .. '/b.lua'))
+    ws.save('orbit', true)
+    ws._current = nil
+    close_all_bufs()
+
+    -- two windows; the one showing a soon-to-be-closed buffer must survive
+    vim.cmd('edit ' .. vim.fn.fnameescape(projdir .. '/a.lua'))
+    local win = vim.api.nvim_get_current_win()
+    vim.cmd 'topleft vsplit'
+    local side = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_buf(side, vim.api.nvim_create_buf(false, true))
+    vim.wo[side].winfixwidth = true
+    vim.wo[side].winfixbuf = true
+
+    ws.load('orbit')
+
+    assert.is_true(vim.api.nvim_win_is_valid(win))
+    assert.is_truthy(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win)):find('b%.lua'))
+    vim.wo[side].winfixbuf = false
+    vim.cmd 'only!'
+  end)
+end)
 
 end) -- describe workspace (outer)

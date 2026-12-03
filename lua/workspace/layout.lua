@@ -62,13 +62,13 @@ end
 
 function M.restore(layout)
   if not layout then return end
-  -- Focus a real editor window (skip() excludes sidebars/panels/terminals).
+  -- Focus a real editor window (skip() excludes sidebars/panels/terminals);
+  -- with none, the shell's center — never whatever panel happens to be current.
+  local editor
   for _, win in ipairs(api.nvim_list_wins()) do
-    if not skip(win) then
-      api.nvim_set_current_win(win)
-      break
-    end
+    if not skip(win) then editor = win; break end
   end
+  api.nvim_set_current_win(editor or require('workspace.shell').center())
   -- Collapse editor windows to one. We can't use `:only` — it ignores
   -- winfixbuf and would wipe the sidebars too. Close only non-skip windows.
   local keep = api.nvim_get_current_win()

@@ -17,16 +17,41 @@ do
   end
 end
 
-local function ws_file(name)
+local function legacy_file(name)
   return WDIR .. '/ws_' .. name:gsub('[^%w%-_]', '_') .. '.json'
 end
+
+-- Sanitising alone maps different names onto one file ("a b" / "a_b", any two
+-- non-ASCII names of equal length), so names that needed it get a hash suffix.
+local function ws_file(name)
+  if not name:find('[^%w%-_]') then return legacy_file(name) end
+  return WDIR .. '/ws_' .. name:gsub('[^%w%-_]', '_')
+    .. '-' .. fn.sha256(name):sub(1, 8) .. '.json'
+end
+
+-- Snapshots written before the hash suffix existed: only ours if the name inside matches.
+local function legacy_snapshot(name)
+  local legacy = legacy_file(name)
+  if legacy == ws_file(name) or fn.filereadable(legacy) == 0 then return nil end
+  local ok, data = pcall(fn.json_decode, table.concat(fn.readfile(legacy), ''))
+  return ok and type(data) == 'table' and data.name == name and legacy or nil
+end
+
+-- Where the snapshot for `name` is read from.
+local function existing_file(name)
+  local path = ws_file(name)
+  if fn.filereadable(path) == 1 then return path end
+  return legacy_snapshot(name) or path
+end
+
 local function index_file() return WDIR .. '/_index.json' end
 local function last_file()  return WDIR .. '/_last.txt'  end
 
 function M._set_wdir(dir) WDIR = dir end       -- test helper only
-function M._get_ws_file(name) return ws_file(name) end  -- home.lua needs this
+function M._get_ws_file(name) return existing_file(name) end  -- home.lua needs this
 
 M._terminals = {}  -- { [ws_name] = { [slot] = bufnr } }
+M._deleted   = {}  -- { [ws_name] = true } deleted this session — not resurrected on exit
 
 -- ── Persistence helpers ───────────────────────────────────────────────────────
 
@@ -107,8 +132,12 @@ function M.save(name, silent)
   }
   local ok, json = pcall(fn.json_encode, state)
   if ok then
+    local legacy = legacy_snapshot(name)
     pcall(fn.writefile, { json }, ws_file(name))
+    if legacy then pcall(fn.delete, legacy) end
     M._update_index(name, state.cwd)
+    M._deleted[name] = nil
+    M._dropped = nil
     M._current = name
     M._write_last(name)
     if not silent then vim.notify('Workspace saved: ' .. name, vim.log.levels.INFO) end
@@ -118,25 +147,35 @@ end
 ---Load a workspace by name, saving the current one first.
 ---@param name string
 function M.load(name)
-  if fn.filereadable(ws_file(name)) == 0 then
+  local file = existing_file(name)
+  if fn.filereadable(file) == 0 then
     vim.notify('Workspace not found: ' .. name, vim.log.levels.ERROR)
     return
   end
 
-  local lines = fn.readfile(ws_file(name))
+  local lines = fn.readfile(file)
   local ok, state = pcall(fn.json_decode, table.concat(lines, ''))
   if not ok or type(state) ~= 'table' then
     vim.notify('Workspace corrupt: ' .. name, vim.log.levels.ERROR)
     return
   end
 
+  -- Nothing is closed until the target is known to be reachable.
+  if type(state.cwd) ~= 'string' or fn.isdirectory(state.cwd) == 0 then
+    vim.notify('Workspace "' .. name .. '": directory is gone: ' .. tostring(state.cwd),
+      vim.log.levels.ERROR)
+    return
+  end
+
   -- Save current workspace before switching
   if M._current then M.save(M._current) end
 
-  -- Close unmodified listed buffers
+  -- Close unmodified listed buffers (the center window is kept: see shell.detach)
+  local shell = require('workspace.shell')
   for _, buf in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_valid(buf) and vim.bo[buf].buflisted
       and not vim.bo[buf].modified and vim.bo[buf].buftype == '' then
+      shell.detach(buf)
       pcall(api.nvim_buf_delete, buf, {})
     end
   end
@@ -155,8 +194,11 @@ function M.load(name)
     end
   end
 
-  -- Focus the previously active file
-  if state.active ~= '' and fn.filereadable(state.active) == 1 then
+  -- Focus the previously active file — in the center, wherever focus was
+  -- (a panel is winfixbuf and would refuse the :edit).
+  pcall(api.nvim_set_current_win, shell.center())
+  if type(state.active) == 'string' and state.active ~= ''
+     and fn.filereadable(state.active) == 1 then
     pcall(vim.cmd, 'edit ' .. fn.fnameescape(state.active))
   end
 
@@ -184,16 +226,29 @@ end
 ---Delete a workspace by name.
 ---@param name string
 function M.delete(name)
+  local known = fn.filereadable(existing_file(name)) == 1
+  for _, ws in ipairs(M._read_index()) do
+    if ws.name == name then known = true end
+  end
+  if not known then
+    vim.notify('Workspace not found: ' .. name, vim.log.levels.WARN)
+    return
+  end
   local choice = fn.confirm('Delete workspace "' .. name .. '"?', '&Yes\n&No', 2)
   if choice ~= 1 then return end
+  local legacy = legacy_snapshot(name)
   pcall(fn.delete, ws_file(name))
+  if legacy then pcall(fn.delete, legacy) end
   local idx = {}
   for _, ws in ipairs(M._read_index()) do
     if ws.name ~= name then table.insert(idx, ws) end
   end
   local ok, json = pcall(fn.json_encode, idx)
   if ok then pcall(fn.writefile, { json }, index_file()) end
-  if M._current == name then M._current = nil end
+  -- Deleting the workspace you are in also stops the exit autosave from
+  -- re-creating it under the cwd's name.
+  if M._current == name then M._current = nil; M._dropped = true end
+  M._deleted[name] = true
   vim.notify('Workspace deleted: ' .. name, vim.log.levels.INFO)
 end
 
@@ -230,7 +285,7 @@ end
 function M.show_list()
   local workspaces = M.list()
   if #workspaces == 0 then
-    vim.notify('No saved workspaces. Use <leader>ww to save one.', vim.log.levels.WARN)
+    vim.notify('No saved workspaces. Use <leader>wS to save one.', vim.log.levels.WARN)
     return
   end
 
@@ -273,11 +328,21 @@ end
 
 -- ── Setup ─────────────────────────────────────────────────────────────────────
 
+-- Exit autosave. A session that never loaded/saved a workspace is only saved
+-- when it was launched as one (bare `nvim` / `nvim <dir>`): `nvim <file>` or a
+-- git-commit editor must not overwrite the project's snapshot with one file.
+function M._autosave()
+  if not M._current then
+    if not M._ws_launch or M._dropped then return end
+    if M._deleted[M.current_name()] then return end
+  end
+  M.save(nil, true)
+end
+
 function M.setup()
-  -- Auto-save on exit (always, using cwd name as fallback)
-  api.nvim_create_autocmd('VimLeave', {
-    callback = function() M.save(nil, true) end,
-  })
+  M._ws_launch = fn.argc() == 0
+    or (fn.argc() == 1 and fn.isdirectory(fn.argv(0)) == 1)
+  api.nvim_create_autocmd('VimLeave', { callback = M._autosave })
 
   -- VimEnter restore is handled by home.lua
 
@@ -324,6 +389,7 @@ function M.setup()
         vim.cmd 'botright split'
         M._term_win = api.nvim_get_current_win()
         api.nvim_win_set_height(M._term_win, math.floor(vim.o.lines * 0.28))
+        require('workspace.shell').mark_bottom(M._term_win)
       end
 
       if have_buf then

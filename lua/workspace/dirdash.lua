@@ -126,7 +126,11 @@ function M.open(dir)
   wo.winbar         = ''
 
   local o = { buffer = buf, nowait = true, silent = true }
-  vim.keymap.set('n', 'q',    function() vim.cmd 'bd' end, o)
+  -- Not :bd — that closes the window too, and this window is the center.
+  vim.keymap.set('n', 'q',    function()
+    require('workspace.shell').detach(buf)
+    pcall(api.nvim_buf_delete, buf, { force = true })
+  end, o)
   vim.keymap.set('n', 'r',    function() apply(buf, build(dir)) end, o)
   vim.keymap.set('n', '\\',   function() require('workspace.filetree').open(dir) end, o)
   vim.keymap.set('n', '<CR>', function() require('workspace.filetree').open(dir) end, o)

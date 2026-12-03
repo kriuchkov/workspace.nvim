@@ -70,7 +70,7 @@ local function build()
     add('')
   end
 
-  add('  <Enter> open  ·  n new workspace  ·  r refresh  ·  q quit', 'CSInfo')
+  add('  <Enter> open  ·  n new workspace  ·  r refresh  ·  q close', 'CSInfo')
 
   return lines, hls, actions
 end
@@ -92,7 +92,8 @@ function M.open()
     api.nvim_buf_add_highlight(buf, ns, h[4], h[1], h[2], h[3])
   end
 
-  api.nvim_set_current_buf(buf)
+  -- Into the center: from the tree / a panel the current window is winfixbuf.
+  require('workspace.shell').open(buf)
   local wo = vim.wo[0]
   wo.number = false; wo.relativenumber = false
   wo.signcolumn = 'no'; wo.cursorline = true; wo.winbar = ''
@@ -122,7 +123,11 @@ function M.open()
     actions = na
   end, o)
 
-  vim.keymap.set('n', 'q', function() vim.cmd('bd') end, o)
+  -- Not :bd — that closes the window too, and this window is the center.
+  vim.keymap.set('n', 'q', function()
+    require('workspace.shell').detach(buf)
+    pcall(api.nvim_buf_delete, buf, { force = true })
+  end, o)
 end
 
 -- ── Setup ─────────────────────────────────────────────────────────────────────

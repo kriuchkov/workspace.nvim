@@ -55,6 +55,8 @@ end
 -- Forward-declared so the mouse handlers (defined earlier) can use the safe
 -- buffer switch (defined later).
 local set_buf_safe
+-- The buffer tab commands act on (defined with the navigation helpers below).
+local center_buf
 
 -- ── Per-directory persistence ─────────────────────────────────────────────────
 
@@ -116,7 +118,15 @@ local function reset_state()
   _tabline_cache = nil
 end
 
-local function load_session()
+local load_session
+
+local function on_dir_pre() save_session() end
+local function on_dir_changed()
+  reset_state()
+  load_session()
+end
+
+function load_session()
   local file = groups_file()
   if vim.fn.filereadable(file) == 0 then return end
   local lines = vim.fn.readfile(file)
@@ -267,6 +277,9 @@ local function setup_group_hls()
   -- Pin glyph (bright, bold)
   hi(0, 'CSTabPin',    { bg = c.bg_sel, fg = c.git_change, sp = SP_DIM, underline = true, bold = true })
   hi(0, 'CSTabPinSel', { bg = ACTIVE,   fg = c.git_change, sp = SP_SEL, underline = true, bold = true })
+  -- The cached bar names composite icon groups that `highlight clear` just
+  -- emptied; they are only re-created by a real render.
+  _tabline_cache = nil
 end
 
 local function group_hl(gid)
@@ -285,6 +298,9 @@ local function truncate(s, max)
   if vim.fn.strchars(s) <= max then return s end
   return vim.fn.strcharpart(s, 0, max - 1) .. '…'
 end
+
+-- Labels are literal text: a raw `%` would be read as a tabline item.
+local function esc(s) return (s:gsub('%%', '%%%%')) end
 
 -- Filetype icon (glyph + base hl) for a buffer's path, via mini.icons.
 local function buf_icon(path)
@@ -343,7 +359,7 @@ end
 -- Toggle collapse of the group the current buffer belongs to.
 -- If the current buffer has no group, shows a picker of all collapsed groups.
 function M.group_toggle_collapse()
-  local gid = buf_group[vim.api.nvim_get_current_buf()]
+  local gid = buf_group[center_buf()]
   if gid and groups[gid] then
     groups[gid].collapsed = not groups[gid].collapsed
     invalidate()
@@ -372,7 +388,7 @@ local COLOR_NAMES = {
 }
 
 function M.group_pick_color()
-  local gid = buf_group[vim.api.nvim_get_current_buf()]
+  local gid = buf_group[center_buf()]
   if not gid or not groups[gid] then
     vim.notify('Tab: current buffer is not in a group', vim.log.levels.WARN)
     return
@@ -394,7 +410,7 @@ function M.group_pick_color()
 end
 
 function M.group_rename()
-  local gid = buf_group[vim.api.nvim_get_current_buf()]
+  local gid = buf_group[center_buf()]
   if not gid or not groups[gid] then
     vim.notify('Tab: current buffer is not in a group', vim.log.levels.WARN)
     return
@@ -412,7 +428,7 @@ end
 
 -- Set or clear a custom display label for the current buffer's tab.
 function M.rename_buf(bufnr)
-  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  bufnr = bufnr or center_buf()
   local current = buf_labels[bufnr] or vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ':t')
   vim.ui.input({ prompt = 'Tab label: ', default = current }, function(label)
     if label == nil then return end  -- cancelled
@@ -601,7 +617,7 @@ function M.render()
   if _tabline_cache then return _tabline_cache end
 
   local bufs = sorted_bufs(listed_bufs())
-  local cur   = vim.api.nvim_get_current_buf()
+  local cur   = center_buf()   -- stays lit while focus is in the tree / a panel
   local prev_gid = nil   -- track group boundaries
   local pos   = 0        -- position index for CSTabSwitch
   local group_pos = 0    -- group index for <leader>N quick-jump numbering
@@ -651,7 +667,7 @@ function M.render()
           end
         end)()
         local marker = active_inside and ' ●' or ''
-        local gname = truncate(grp.name, GROUP_MAXW)
+        local gname = esc(truncate(grp.name, GROUP_MAXW))
         local label = grp.collapsed
           and (' ' .. num .. '▶ ' .. gname .. ' (' .. count .. ')' .. marker .. ' ')
           or  (' ' .. num .. '▼ ' .. gname .. ' ')
@@ -713,8 +729,8 @@ function M.render()
     end
     -- Name, optionally coloured by git status
     local nhl = git_name_hl(buf.path, sel)
-    if nhl then u[#u+1] = nhl .. truncate(buf.name) .. tab_hl
-    else u[#u+1] = truncate(buf.name) end
+    if nhl then u[#u+1] = nhl .. esc(truncate(buf.name)) .. tab_hl
+    else u[#u+1] = esc(truncate(buf.name)) end
 
     -- Modified dot
     if buf.modified then
@@ -807,26 +823,37 @@ function M.close_terminal(buf)
   end, 150)
 end
 
+-- Returns false when the buffer was kept (prompt cancelled / save failed).
 function M.close_normal(buf)
-  buf = buf or vim.api.nvim_get_current_buf()
+  buf = buf or center_buf()
   if vim.bo[buf].modified then
     local choice = vim.fn.confirm('Save before closing?', '&Save\n&Discard\n&Cancel', 1)
-    if choice == 1 then vim.api.nvim_buf_call(buf, function() vim.cmd 'write' end)
-    elseif choice == 3 then return end
+    -- 0 = dialog aborted (<Esc> / CTRL-C): that is a cancel, never a discard.
+    if choice == 0 or choice == 3 then return false end
+    if choice == 1 then
+      local ok, err = pcall(vim.api.nvim_buf_call, buf, function() vim.cmd 'write' end)
+      if not ok then
+        vim.notify('Not closed — save failed: ' .. tostring(err):gsub('^.-Vim', 'Vim'),
+          vim.log.levels.ERROR)
+        return false
+      end
+    end
   end
   M._switch_away(buf)
   pcall(vim.api.nvim_buf_delete, buf, { force = true })
+  return true
 end
 
+-- Move every content window off `buf` (to its neighbour tab) before it is
+-- deleted — also when focus is elsewhere: a window still showing a deleted
+-- buffer is closed by Neovim, and that window is the center.
 function M._switch_away(buf)
   local bufs = visible_sorted_bufs()
-  if #bufs <= 1 then pcall(vim.cmd, 'enew'); return end
-  local idx = 1
-  for i, b in ipairs(bufs) do if b.bufnr == buf then idx = i; break end end
-  local target = bufs[idx < #bufs and idx + 1 or idx - 1]
-  if target and vim.api.nvim_get_current_buf() == buf then
-    set_buf_safe(target.bufnr)   -- safe: won't E1513 from a winfixbuf window
+  local target
+  for i, b in ipairs(bufs) do
+    if b.bufnr == buf then target = bufs[i + 1] or bufs[i - 1]; break end
   end
+  require('workspace.shell').detach(buf, target and target.bufnr)
 end
 
 -- ── Pin / move / bulk-close ───────────────────────────────────────────────────
@@ -837,17 +864,18 @@ local function safe_delete(bufnr)
   if not vim.api.nvim_buf_is_valid(bufnr) then return false end
   if vim.bo[bufnr].modified or vim.bo[bufnr].buftype == 'terminal' then return false end
   buf_group[bufnr] = nil
+  require('workspace.shell').detach(bufnr)
   pcall(vim.api.nvim_buf_delete, bufnr, {})
   return true
 end
 
 local function cur_index(vis)
-  local cur = vim.api.nvim_get_current_buf()
+  local cur = center_buf()
   for i, b in ipairs(vis) do if b.bufnr == cur then return i end end
 end
 
 function M.toggle_pin(bufnr)
-  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  bufnr = bufnr or center_buf()
   M._pinned[bufnr] = (not M._pinned[bufnr]) or nil
   invalidate()
 end
@@ -865,7 +893,7 @@ function M.move(dir)
 end
 
 function M.close_others()
-  local cur = vim.api.nvim_get_current_buf()
+  local cur = center_buf()
   for _, b in ipairs(visible_sorted_bufs()) do
     if b.bufnr ~= cur then safe_delete(b.bufnr) end
   end
@@ -889,7 +917,7 @@ function M.close_right()
 end
 
 function M.close_all()
-  local cur = vim.api.nvim_get_current_buf()
+  local cur = center_buf()
   for _, b in ipairs(visible_sorted_bufs()) do
     if b.bufnr ~= cur then safe_delete(b.bufnr) end
   end
@@ -903,7 +931,7 @@ end
 -- Close every buffer in the current buffer's group (terminals are stopped;
 -- pinned / unsaved buffers are kept, like the other bulk-close ops).
 function M.close_group()
-  local cur = vim.api.nvim_get_current_buf()
+  local cur = center_buf()
   local gid = buf_group[cur]
   if not gid then
     vim.notify('Current buffer is not in a group', vim.log.levels.WARN); return
@@ -915,7 +943,8 @@ function M.close_group()
   for _, b in ipairs(visible_sorted_bufs()) do
     if buf_group[b.bufnr] ~= gid then outside = b.bufnr; break end
   end
-  if outside then vim.api.nvim_set_current_buf(outside) else vim.cmd 'enew' end
+  -- (with nothing outside, shell.detach puts an empty buffer there per delete)
+  if outside then require('workspace.shell').detach(cur, outside) end
 
   local closed, kept = 0, 0
   for bn, g in pairs(vim.deepcopy(buf_group)) do
@@ -948,7 +977,7 @@ end
 function M.prev()
   local bufs = visible_sorted_bufs()
   if #bufs < 2 then return end
-  local cur = vim.api.nvim_get_current_buf()
+  local cur = center_buf()
   local idx = 1
   for i, b in ipairs(bufs) do if b.bufnr == cur then idx = i; break end end
   set_buf_safe(bufs[idx <= 1 and #bufs or idx - 1].bufnr)
@@ -957,7 +986,7 @@ end
 function M.next()
   local bufs = visible_sorted_bufs()
   if #bufs < 2 then return end
-  local cur = vim.api.nvim_get_current_buf()
+  local cur = center_buf()
   local idx = 1
   for i, b in ipairs(bufs) do if b.bufnr == cur then idx = i; break end end
   set_buf_safe(bufs[idx >= #bufs and 1 or idx + 1].bufnr)
@@ -981,12 +1010,16 @@ end
 -- The single safe entry point for closing a buffer (mouse ✕ and keymaps route
 -- here): dispatches terminal vs normal, then prunes stale state.
 function M.close(bufnr)
-  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  bufnr = bufnr or center_buf()
   if not vim.api.nvim_buf_is_valid(bufnr) then return end
-  buf_group[bufnr] = nil
+  -- The group entry goes with the buffer (prune) — a cancelled close keeps it.
   pcall(function()
-    if vim.bo[bufnr].buftype == 'terminal' then M.close_terminal(bufnr)
-    else M.close_normal(bufnr) end
+    if vim.bo[bufnr].buftype == 'terminal' then
+      buf_group[bufnr] = nil   -- its delete is deferred; drop the tab's group now
+      M.close_terminal(bufnr)
+    else
+      M.close_normal(bufnr)
+    end
   end)
   M.prune()
 end
@@ -995,12 +1028,16 @@ end
 -- A failed write aborts the close so nothing is lost; nameless buffers can't be
 -- written, so those fall through to M.close's save/discard prompt.
 function M.write_close(bufnr)
-  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  bufnr = bufnr or center_buf()
   if not vim.api.nvim_buf_is_valid(bufnr) then return end
   if vim.bo[bufnr].buftype == '' and vim.bo[bufnr].modified
      and vim.api.nvim_buf_get_name(bufnr) ~= '' then
-    local ok = pcall(vim.api.nvim_buf_call, bufnr, function() vim.cmd 'write' end)
-    if not ok then return end
+    local ok, err = pcall(vim.api.nvim_buf_call, bufnr, function() vim.cmd 'write' end)
+    if not ok then
+      vim.notify('Not closed — save failed: ' .. tostring(err):gsub('^.-Vim', 'Vim'),
+        vim.log.levels.ERROR)
+      return
+    end
   end
   M.close(bufnr)
 end
@@ -1034,13 +1071,18 @@ function M.goto_group(n)
 end
 
 -- The buffer shown in the center content window (so nav triggered from the tree
--- or a panel acts on the center's tab, not the panel buffer).
-local function center_buf()
+-- or a panel acts on the center's tab, not the panel buffer). A focused buffer
+-- that is a tab itself (a terminal in its bottom split) still wins.
+function center_buf()
   local shell = require('workspace.shell')
-  for _, w in ipairs(vim.api.nvim_list_wins()) do
+  local cur   = vim.api.nvim_get_current_buf()
+  if shell.is_center(vim.api.nvim_get_current_win()) or vim.bo[cur].buflisted then
+    return cur
+  end
+  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     if shell.is_center(w) then return vim.api.nvim_win_get_buf(w) end
   end
-  return vim.api.nvim_get_current_buf()
+  return cur
 end
 
 -- Jump to the n-th buffer within the center's group (matches the visible per-group
@@ -1092,14 +1134,11 @@ function M.setup()
     once = true,
     callback = function() vim.schedule(load_session) end,
   })
-  -- When cwd changes (cd, :tcd, etc.) — save old, load new directory's groups
-  vim.api.nvim_create_autocmd('DirChanged', {
-    callback = function()
-      save_session()
-      reset_state()
-      load_session()
-    end,
-  })
+  -- When cwd changes (cd, :tcd, etc.) — save old, load new directory's groups.
+  -- The save must run *before* the change: the session file is keyed by cwd,
+  -- and inside DirChanged that is already the new directory.
+  vim.api.nvim_create_autocmd('DirChangedPre', { callback = on_dir_pre })
+  vim.api.nvim_create_autocmd('DirChanged',    { callback = on_dir_changed })
   -- Apply saved group when a file is opened; fall back to auto-grouping
   vim.api.nvim_create_autocmd('BufAdd', {
     callback = function(ev)
@@ -1128,7 +1167,8 @@ function M.setup()
   -- BufAdd/BufDelete/BufHidden: tab list changes.
   -- BufModifiedSet: ● modified dot appears/disappears.
   vim.api.nvim_create_autocmd(
-    { 'BufEnter', 'BufAdd', 'BufDelete', 'BufHidden', 'BufModifiedSet', 'DiagnosticChanged' },
+    { 'BufEnter', 'BufAdd', 'BufDelete', 'BufHidden', 'BufModifiedSet', 'DiagnosticChanged',
+      'VimResized' },   -- VimResized: the overflow window depends on &columns
     { callback = function(ev)
         if ev.event == 'BufEnter' then
           access_seq = access_seq + 1
@@ -1179,7 +1219,7 @@ function M.setup()
 
   -- Group keymaps
   map('n', '<leader>tg', function()
-    local buf = vim.api.nvim_get_current_buf()
+    local buf = center_buf()
     -- Show existing groups as choices
     local choices = {}
     for _, g in pairs(groups) do table.insert(choices, g.name) end
@@ -1197,7 +1237,7 @@ function M.setup()
   end, { silent = true, desc = 'Tab: add to group' })
 
   map('n', '<leader>tG', function()
-    M.group_remove(vim.api.nvim_get_current_buf())
+    M.group_remove(center_buf())
   end, { silent = true, desc = 'Tab: remove from group' })
 
   map('n', '<leader>tt', M.group_toggle_collapse,
@@ -1265,6 +1305,9 @@ M._test = {
   -- Expose internals needed to verify save/load round-trip
   save_session    = save_session,
   load_session    = load_session,
+  -- The DirChangedPre / DirChanged handlers, exactly as registered in setup()
+  on_dir_pre      = on_dir_pre,
+  on_dir_changed  = on_dir_changed,
 }
 
 return M

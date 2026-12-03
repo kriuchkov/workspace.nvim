@@ -78,7 +78,7 @@ local function active_repo_path()     return S.active_path end
 local function repo_annotation(m)
   local repos = require('workspace.repos')
   local st = repos.status(m)
-  if not st then repos.refresh_status(m); return '  …' end
+  if not st or (st.pending and st.ts == 0) then repos.refresh_status(m); return '  …' end
   local s = st.branch ~= '' and ('  ' .. st.branch) or ''
   if st.dirty  > 0 then s = s .. ' ●' .. st.dirty  end
   if st.ahead  > 0 then s = s .. ' ↑' .. st.ahead  end
@@ -424,12 +424,17 @@ local function collapse_or_parent()
     render()
     return
   end
+  -- Walk up: inside a compacted chain (a/b/c shown as one node) the direct
+  -- parent has no row of its own.
   local parent = fn.fnamemodify(e.path, ':h')
-  for i, other in ipairs(S.entries) do
-    if other.path == parent then
-      api.nvim_win_set_cursor(S.win, { i + 1, 0 })
-      return
+  while #parent > #S.root do
+    for i, other in ipairs(S.entries) do
+      if other.path == parent then
+        api.nvim_win_set_cursor(S.win, { i + HEADER_LINES, 0 })
+        return
+      end
     end
+    parent = fn.fnamemodify(parent, ':h')
   end
 end
 
@@ -454,15 +459,25 @@ local function norm(path) return (fn.fnamemodify(path, ':p'):gsub('/$', '')) end
 -- After a file/dir moves on disk, repoint open buffers so they don't keep
 -- pointing at (and later overwrite) the old location. A moved directory is
 -- handled by prefix-matching every buffer beneath it.
+local function repoint(b, name)
+  if not pcall(api.nvim_buf_set_name, b, name) then return end
+  -- A renamed buffer is flagged "not edited": a plain :w then fails with E13
+  -- (file exists) and the autosave's `silent! write` fails without a word.
+  -- One forced write clears the flag. Unloaded buffers have no text to write.
+  if api.nvim_buf_is_loaded(b) then
+    pcall(api.nvim_buf_call, b, function() vim.cmd 'noautocmd silent! write!' end)
+  end
+end
+
 local function sync_buffers(old, new)
   old, new = norm(old), norm(new)
   for _, b in ipairs(api.nvim_list_bufs()) do
     if api.nvim_buf_is_valid(b) and vim.bo[b].buftype == '' then
       local name = api.nvim_buf_get_name(b)
       if name == old then
-        pcall(api.nvim_buf_set_name, b, new)
+        repoint(b, new)
       elseif name:sub(1, #old + 1) == old .. '/' then
-        pcall(api.nvim_buf_set_name, b, new .. name:sub(#old + 1))
+        repoint(b, new .. name:sub(#old + 1))
       end
     end
   end
@@ -475,6 +490,7 @@ local function wipe_buffers(path)
     if api.nvim_buf_is_valid(b) then
       local name = api.nvim_buf_get_name(b)
       if name == path or name:sub(1, #path + 1) == path .. '/' then
+        require('workspace.shell').detach(b)
         pcall(api.nvim_buf_delete, b, { force = true })
       end
     end
@@ -521,8 +537,11 @@ end
 local function rename_entry()
   local e = entry_at_cursor()
   if not e then return end
-  vim.ui.input({ prompt = 'Rename: ', default = e.name }, function(name)
-    if not name or name == '' or name == e.name then return end
+  -- A compacted chain (a/b/c) is one row but e.path is its last directory:
+  -- offer just that segment, the prefix would be joined onto its parent again.
+  local current = fn.fnamemodify(e.path, ':t')
+  vim.ui.input({ prompt = 'Rename: ', default = current }, function(name)
+    if not name or name == '' or name == current then return end
     local new_path = norm(fn.fnamemodify(e.path, ':h') .. '/' .. name)
     if fn.filereadable(new_path) == 1 or fn.isdirectory(new_path) == 1 then
       vim.notify('Target exists: ' .. name, vim.log.levels.ERROR); return
@@ -563,8 +582,11 @@ local function delete_entry()
   local label = e.is_dir and (e.name .. '/') or e.name
   local choice = vim.fn.confirm('Delete ' .. label .. '?', '&Yes\n&No', 2)
   if choice ~= 1 then return end
-  fn.delete(e.path, e.is_dir and 'rf' or '')
-  wipe_buffers(e.path)
+  if fn.delete(e.path, e.is_dir and 'rf' or '') ~= 0 then
+    vim.notify('Delete failed: ' .. label, vim.log.levels.ERROR)
+  else
+    wipe_buffers(e.path)
+  end
   refresh_git()
   render()
 end
@@ -733,6 +755,7 @@ local function create_buf()
   local k = vim.keymap.set
   k('n', '<CR>',  open_or_expand,    o)
   k('n', 'l',     open_or_expand,    o)
+  k('n', '<2-LeftMouse>', open_or_expand, o)
   k('n', 'o',     open_preview,      o)
   k('n', 'h',     collapse_or_parent,o)
   k('n', 'q',     M.close,           o)
@@ -801,6 +824,7 @@ function M.open(root, anchor_win)
     once     = true,
     callback = function()
       S.win = nil
+      pcall(function() require('workspace.sidebar').deactivated 'explorer' end)
       if S._sticky and S.buf and api.nvim_buf_is_valid(S.buf) then
         vim.schedule(M.open)
       end
@@ -819,7 +843,9 @@ function M.close()
       -- Tree is the last window — can't close it; show an empty buffer instead.
       api.nvim_set_current_win(S.win)
       vim.wo[S.win].winfixbuf = false
+      vim.wo[S.win].winfixwidth = false   -- it is the content window now
       pcall(vim.cmd, 'enew')
+      pcall(function() require('workspace.sidebar').deactivated 'explorer' end)
     end
   end
   S.win = nil
@@ -964,6 +990,36 @@ function M.setup()
     pattern = 'ClaudespaceRepoChanged',
     callback = function()
       if S.win and api.nvim_win_is_valid(S.win) then render() end
+    end,
+  })
+
+  -- Repo annotations are drawn from a cache that fills asynchronously: redraw
+  -- once the answers are in (coalesced — one event per repo arrives in a burst).
+  local status_timer
+  api.nvim_create_autocmd('User', {
+    pattern = 'CSRepoStatus',
+    callback = function()
+      if not (S.win and api.nvim_win_is_valid(S.win)) then return end
+      if status_timer then status_timer:stop() end
+      status_timer = vim.defer_fn(function()
+        if S.win and api.nvim_win_is_valid(S.win) then render() end
+      end, 60)
+    end,
+  })
+
+  -- A cwd change (workspace switch, :cd) is a different project: follow it,
+  -- or the tree keeps listing — and creating/deleting files in — the old one.
+  api.nvim_create_autocmd('DirChanged', {
+    callback = function()
+      -- scheduled: repos re-reads its member list on this same event
+      vim.schedule(function()
+        if not (S.win and api.nvim_win_is_valid(S.win)) then return end
+        local root = default_root()
+        if root == S.root then return end
+        S.root, S.expanded = root, {}
+        refresh_git()
+        render()
+      end)
     end,
   })
 
