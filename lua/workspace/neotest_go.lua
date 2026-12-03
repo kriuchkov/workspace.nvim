@@ -68,15 +68,47 @@ function utils.is_test_logoutput(line)
   return line and line:match(patterns.testlog) ~= nil
 end
 
-function utils.get_build_tags()
-  local line = get_buf_line(0)
-  for _, prefix in ipairs { '// +build ', '//go:build ' } do
-    if vim.startswith(line, prefix) then
-      local tags = vim.split(line:gsub(prefix, ''), ' ')
-      if #tags >= 1 then return ('-tags=%s'):format(table.concat(tags, ',')) end
+-- Terms the toolchain satisfies by itself; passing one via -tags would switch
+-- on files meant for another platform.
+local IMPLICIT_TAGS = {}
+for _, t in ipairs {
+  'aix', 'android', 'darwin', 'dragonfly', 'freebsd', 'illumos', 'ios', 'js', 'linux',
+  'netbsd', 'openbsd', 'plan9', 'solaris', 'wasip1', 'windows', 'unix',
+  '386', 'amd64', 'arm', 'arm64', 'loong64', 'mips', 'mips64', 'mips64le', 'mipsle',
+  'ppc64', 'ppc64le', 'riscv64', 's390x', 'wasm', 'cgo', 'gc', 'gccgo', 'race', 'msan', 'asan',
+} do IMPLICIT_TAGS[t] = true end
+
+-- Custom tags a build constraint asks for, as a `-tags=` argument ('' if none).
+-- A constraint is a boolean expression, not a tag list: only plain identifiers
+-- are taken — never operators or parentheses (they would reach the shell), nor
+-- negated terms.
+function utils.tags_from_constraint(line)
+  local expr = line:match('^//go:build%s+(.*)') or line:match('^//%s*%+build%s+(.*)')
+  if not expr then return '' end
+  local tags, seen = {}, {}
+  for neg, tag in expr:gmatch('(!?)([%w_%.]+)') do
+    if neg == '' and not IMPLICIT_TAGS[tag] and not tag:match('^go1%.') and not seen[tag] then
+      seen[tag] = true
+      tags[#tags + 1] = tag
     end
   end
-  return ''
+  return #tags > 0 and ('-tags=' .. table.concat(tags, ',')) or ''
+end
+
+function utils.get_build_tags()
+  return utils.tags_from_constraint(get_buf_line(0))
+end
+
+-- `-run` pattern selecting exactly this test: one anchored element per level
+-- (TestOuter → subtest → …), names quoted for Go's regexp.
+function utils.run_pattern(tree)
+  local parts, node = {}, tree
+  while node and node:data().type == 'test' do
+    local name = utils.transform_test_name(node:data().name)
+    table.insert(parts, 1, '^' .. name:gsub('[%^%$%.%*%+%?%(%)%[%]%{%}%|\\]', '\\%0') .. '$')
+    node = node:parent()
+  end
+  return table.concat(parts, '/')
 end
 
 function utils.get_go_root(start_file)
@@ -129,7 +161,7 @@ end
 
 local function sanitize_output(s)
   if not s then return nil end
-  return s:gsub(patterns.testfile, ''):gsub(patterns.testlog, '')
+  return (s:gsub(patterns.testfile, ''):gsub(patterns.testlog, ''))
 end
 
 local function marshal_gotest_output(lines)
@@ -151,8 +183,10 @@ local function marshal_gotest_output(lines)
           tests[testname] = { output = {}, progress = {}, file_output = {} }
         end
         local nf, nl = utils.get_test_file_info(parsed.Output)
-        testfile, linenumber = nf, nl
         if nf and nl then
+          -- A `file:line:` header starts a message; it stays current so the
+          -- indented continuation lines that follow are filed under it.
+          testfile, linenumber = vim.trim(nf), nl
           if not tests[testname].file_output[testfile] then
             tests[testname].file_output[testfile] = {}
           end
@@ -162,9 +196,10 @@ local function marshal_gotest_output(lines)
           else
             tests[testname].file_output[testfile][linenumber] = {}
           end
-        end
-        if testfile and linenumber and utils.is_test_logoutput(parsed.Output) then
-          table.insert(tests[testname].file_output[testfile][linenumber], sanitize_output(parsed.Output))
+        elseif testfile and linenumber and utils.is_test_logoutput(parsed.Output)
+            and not parsed.Output:match('^%s*%-%-%- ') then   -- nested `--- FAIL:` result lines
+          local at = (tests[testname].file_output[testfile] or {})[linenumber]
+          if at then table.insert(at, sanitize_output(parsed.Output)) end
         end
         table.insert(tests[testname].progress, action)
         if status then tests[testname].status = status end
@@ -188,6 +223,7 @@ local recursive_run         = function() return false end
 
 ---@type neotest.Adapter
 local adapter = { name = 'neotest-go' }
+adapter._utils = utils   -- test seam
 
 adapter.root = lib.files.match_root_pattern('go.mod', 'go.sum')
 
@@ -203,7 +239,7 @@ function adapter._generate_position_id(position, namespaces)
     if ns.type ~= 'file' then table.insert(prefix, ns.name) end
   end
   local name = utils.transform_test_name(position.name)
-  return table.concat(vim.tbl_flatten { position.path, prefix, name }, '::')
+  return table.concat(vim.iter({ position.path, prefix, name }):flatten():totable(), '::')
 end
 
 function adapter.discover_positions(path)
@@ -278,17 +314,24 @@ function adapter.build_spec(args)
   if vim.fn.isdirectory(location) ~= 1 then
     location = vim.fn.fnamemodify(location, ':h')
   end
-  local command = vim.tbl_flatten {
-    'cd', location, '&&', 'go', 'test', '-v', '-json',
+  -- A single test runs alone; without -run "nearest" would execute (or debug)
+  -- every test in the package.
+  local pattern = position.type == 'test' and utils.run_pattern(args.tree) or nil
+  local command = vim.iter({
+    'cd', vim.fn.shellescape(location), '&&', 'go', 'test', '-v', '-json',
     utils.get_build_tags(),
-    vim.list_extend(get_args(location), args.extra_args or {}),
+    pattern and { '-run', vim.fn.shellescape(pattern) } or {},
+    vim.list_extend(vim.list_extend({}, get_args(location)), args.extra_args or {}),
     dir,
-  }
+  }):flatten():totable()
   local spec = {
     command = table.concat(command, ' '),
     context = { results_path = results_path, file = position.path },
   }
-  if args.strategy == 'dap' then spec.strategy = utils.get_dap_config() end
+  if args.strategy == 'dap' then
+    spec.strategy = utils.get_dap_config()
+    if pattern then spec.strategy.args = { '-test.run', pattern } end
+  end
   return spec
 end
 

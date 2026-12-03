@@ -441,7 +441,9 @@ local function do_jump(up, opts)
     local line = vim.api.nvim_buf_get_lines(buf, l - 1, l, false)[1] or ''
     local ok, s, _, kw = pcall(Highlight.match, line)
     if ok and s then
-      if Config.options.highlight.comments_only and Highlight.is_comment(buf, l - 1, s) == false then
+      -- is_comment answers true or nil, never false — test truthiness, at the
+      -- same column the highlighter uses, so jumps land only on what is marked.
+      if Config.options.highlight.comments_only and not Highlight.is_comment(buf, l - 1, s - 1) then
         kw = nil
       end
     end
@@ -488,11 +490,14 @@ end
 function Search.search(cb, opts)
   opts = opts or {}
   opts.cwd = vim.fn.fnamemodify(opts.cwd or '.', ':p')
-  if not Config.loaded then Util.error "todo-comments isn't loaded. Did you run setup()?"; return end
+  -- Every exit calls back (second arg = failed): callers count replies, and a
+  -- silent return would leave the TODO panel on "searching…" forever.
+  local function fail(msg) Util.error(msg); cb({}, true) end
+  if not Config.loaded then return fail "todo-comments isn't loaded. Did you run setup()?" end
   local cmd = Config.options.search.command
-  if vim.fn.executable(cmd) ~= 1 then Util.error(cmd .. ' was not found on your path'); return end
+  if vim.fn.executable(cmd) ~= 1 then return fail(cmd .. ' was not found on your path') end
   local ok, Job = pcall(require, 'plenary.job')
-  if not ok then Util.error 'search requires plenary.nvim'; return end
+  if not ok then return fail 'search requires plenary.nvim' end
   local args = {}
   vim.list_extend(args, Config.options.search.args)
   vim.list_extend(args, { Config.search_regex(kw_filter(opts.keywords)), opts.cwd })
@@ -516,7 +521,8 @@ function Search.setloclist(opts) Search.setlist(opts, true)  end
 function Search.setlist(opts, loc)
   opts = parse_opts(opts) or {}
   opts.open = (opts.open ~= nil and { opts.open } or { true })[1]
-  Search.search(function(results)
+  Search.search(function(results, failed)
+    if failed then return end
     if loc then
       vim.fn.setloclist(0, {}, ' ', { title = 'Todo', id = '$', items = results })
     else
@@ -534,7 +540,8 @@ end
 -- <CR> opens the match in the center window.
 function Search.picker(opts)
   opts = parse_opts(opts) or {}
-  Search.search(function(results)
+  Search.search(function(results, failed)
+    if failed then return end
     if #results == 0 then Util.warn 'no todos found'; return end
     local picker = require 'workspace.picker'
     local items = {}
@@ -569,6 +576,8 @@ end
 
 M.jump_next = Jump.next
 M.jump_prev = Jump.prev
+M._config   = Config   -- test seams
+M._search   = Search
 M.enable    = Highlight.start
 M.disable   = Highlight.stop
 

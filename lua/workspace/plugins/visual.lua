@@ -3,7 +3,11 @@ local map = vim.keymap.set
 -- ── indent-blankline ──────────────────────────────────────────────────────────
 -- Vertical indent guides — shows code structure at a glance.
 
-vim.pack.add { 'https://github.com/lukas-reineke/indent-blankline.nvim' }
+-- A failed clone (offline first start) must not abort the rest of startup.
+do
+  local ok, err = pcall(vim.pack.add, { 'https://github.com/lukas-reineke/indent-blankline.nvim' })
+  if not ok then vim.notify('indent-blankline: ' .. tostring(err), vim.log.levels.WARN) end
+end
 if pcall(require, 'ibl') then
   require('ibl').setup {
     indent = {
@@ -77,11 +81,16 @@ yanky.setup {
   },
   highlight = { on_put = true, on_yank = true, timer = 150 },
 }
--- p/P track history; behaviour is identical to native p/P
-map({ 'n', 'x' }, 'p',  function() yanky.put('p',  false) end, { desc = 'Put after',  silent = true })
-map({ 'n', 'x' }, 'P',  function() yanky.put('P',  false) end, { desc = 'Put before', silent = true })
-map({ 'n', 'x' }, 'gp', function() yanky.put('gp', false) end, { desc = 'GPut after', silent = true })
-map({ 'n', 'x' }, 'gP', function() yanky.put('gP', false) end, { desc = 'GPut before',silent = true })
+-- p/P track history; behaviour is identical to native p/P. The visual flag
+-- makes a later [y / ]y cycle replace the selection again instead of pasting
+-- next to the restored text.
+local function put(kind)
+  return function() yanky.put(kind, vim.fn.mode():find('^[vV\22]') ~= nil) end
+end
+map({ 'n', 'x' }, 'p',  put 'p',  { desc = 'Put after',  silent = true })
+map({ 'n', 'x' }, 'P',  put 'P',  { desc = 'Put before', silent = true })
+map({ 'n', 'x' }, 'gp', put 'gp', { desc = 'GPut after', silent = true })
+map({ 'n', 'x' }, 'gP', put 'gP', { desc = 'GPut before',silent = true })
 -- Cycle through clipboard ring after a paste
 map('n', '[y', function() yanky.cycle(1)  end, { desc = 'Clipboard: older entry', silent = true })
 map('n', ']y', function() yanky.cycle(-1) end, { desc = 'Clipboard: newer entry', silent = true })

@@ -26,26 +26,45 @@ end
 
 -- ── Storage backends ──────────────────────────────────────────────────────────
 
-local ShadaStorage = {}  -- persists via vim.g.YANKY_HISTORY → shada file
+-- Persists via vim.g.YANKY_HISTORY → shada file. The ring itself lives in
+-- memory (seeded from the variable on first use): entries flagged `volatile`
+-- — text that arrived from the system clipboard, i.e. copied in another app,
+-- possibly a password — take part in cycling but are left out of the variable,
+-- so they never reach disk.
+local ShadaStorage = { state = nil }
 
 function ShadaStorage.setup() end
 
-function ShadaStorage.push(item)
-  local copy = vim.deepcopy(vim.g.YANKY_HISTORY or {})
-  table.insert(copy, 1, item)
-  if #copy > Config.options.ring.history_length then table.remove(copy) end
-  vim.g.YANKY_HISTORY = copy
+local function shada_ring()
+  if not ShadaStorage.state then
+    ShadaStorage.state = vim.deepcopy(vim.g.YANKY_HISTORY or {})
+  end
+  return ShadaStorage.state
 end
 
-function ShadaStorage.get(n) return (vim.g.YANKY_HISTORY or {})[n] end
-function ShadaStorage.length() return #(vim.g.YANKY_HISTORY or {}) end
-function ShadaStorage.all() return vim.g.YANKY_HISTORY or {} end
-function ShadaStorage.clear() vim.g.YANKY_HISTORY = {} end
+local function shada_flush()
+  local keep = {}
+  for _, it in ipairs(ShadaStorage.state) do
+    if not it.volatile then keep[#keep + 1] = it end
+  end
+  vim.g.YANKY_HISTORY = keep
+end
+
+function ShadaStorage.push(item)
+  local ring = shada_ring()
+  table.insert(ring, 1, item)
+  if #ring > Config.options.ring.history_length then table.remove(ring) end
+  shada_flush()
+end
+
+function ShadaStorage.get(n) return shada_ring()[n] end
+function ShadaStorage.length() return #shada_ring() end
+function ShadaStorage.all() return shada_ring() end
+function ShadaStorage.clear() ShadaStorage.state = {}; shada_flush() end
 
 function ShadaStorage.delete(index)
-  local copy = vim.deepcopy(vim.g.YANKY_HISTORY or {})
-  table.remove(copy, index)
-  vim.g.YANKY_HISTORY = copy
+  table.remove(shada_ring(), index)
+  shada_flush()
 end
 
 local MemStorage = { state = {} }  -- fallback: in-process only
@@ -125,16 +144,30 @@ end
 function History.push(item)
   if not item then return end
   local prev = History.storage.get(1)
-  if prev and prev.regcontents == item.regcontents and prev.regtype == item.regtype then return end
+  if prev and prev.regcontents == item.regcontents and prev.regtype == item.regtype then
+    -- The same text yanked inside Neovim is no longer clipboard-only.
+    if prev.volatile and not item.volatile then
+      History.storage.delete(1)
+    else
+      return
+    end
+  end
   History.storage.push(item)
   History.sync_with_numbered_registers()
 end
 
 function History.sync_with_numbered_registers()
   if Config.options.ring.sync_with_numbered_registers then
-    for i = 1, math.min(History.storage.length(), 9) do
+    -- Numbered registers are saved to shada too, so volatile (clipboard-only)
+    -- entries must not be mirrored into them.
+    local n = 0
+    for i = 1, History.storage.length() do
       local reg = History.storage.get(i)
-      vim.fn.setreg(i, reg.regcontents, reg.regtype)
+      if not reg.volatile then
+        n = n + 1
+        vim.fn.setreg(n, reg.regcontents, reg.regtype)
+        if n == 9 then break end
+      end
     end
   end
 end
@@ -276,7 +309,10 @@ function SystemClipboard.on_focus_gained()
   local new = Utils.get_register_info(Config.options.system_clipboard.clipboard_register)
   if not new then SystemClipboard.state.reg_on_lost = nil; return end
   local old = SystemClipboard.state.reg_on_lost
-  if old and not vim.deep_equal(old, new) then History.push(new) end
+  if old and not vim.deep_equal(old, new) then
+    new.volatile = true   -- copied in another app: memory only, never shada
+    History.push(new)
+  end
   SystemClipboard.state.reg_on_lost = nil
 end
 
@@ -293,8 +329,8 @@ function Picker.select_in_history()
   local M = require 'workspace.yanky'
   local history = {}
   for idx, v in pairs(History.all()) do
-    v.history_index = idx
-    history[idx] = v
+    -- Copy: the ring is the live store, and the index must not be saved with it.
+    history[idx] = vim.tbl_extend('force', v, { history_index = idx })
   end
   local action = Config.options.picker.select.action
     or function(entry)
@@ -343,9 +379,15 @@ function M.setup(opts)
 end
 
 function M.init_history()
-  History.push(Utils.get_register_info(Utils.get_default_register()))
+  local reg  = Utils.get_default_register()
+  local item = Utils.get_register_info(reg)
+  -- With 'clipboard' set this is whatever the system clipboard held at startup.
+  if item and (reg == '+' or reg == '*') then item.volatile = true end
+  History.push(item)
   History.sync_with_numbered_registers()
 end
+
+M._history = History   -- test seam
 
 local function do_put(state, _)
   if state.is_visual then vim.cmd [[execute "normal! \<esc>"]] end

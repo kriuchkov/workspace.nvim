@@ -63,6 +63,42 @@ local function mark(buf, row, s, e, opts)
     vim.tbl_extend('force', { end_col = e }, opts or {}))
 end
 
+-- Emphasis is delimiter-run sensitive (CommonMark): `*` must hug the text it
+-- opens, and `_` only counts at a word boundary — otherwise snake_case names,
+-- `2 * 3 * 4` and `* bullet with *emphasis*` lose their markers. Bytes >= 0x80
+-- count as word characters so non-ASCII words behave like ASCII ones.
+local WORD = '%w_\128-\255'
+local ITALIC = {
+  '%f[%*]%*([^%*%s][^%*\n]*)%*%f[^%*]',
+  '%f[' .. WORD .. ']_([^_%s][^_\n]*)_%f[^' .. WORD .. ']',
+}
+
+-- `line` with the inside of every `code` span blanked (same byte length), so
+-- the emphasis/link patterns below cannot match inside code.
+local function mask_code(line)
+  return (line:gsub('`([^`\n]+)`', function(c) return '`' .. (' '):rep(#c) .. '`' end))
+end
+
+-- Italic spans of `line` as { s, e } (1-based bytes, markers included).
+local function italics(line)
+  local out, masked = {}, mask_code(line)
+  for _, pat in ipairs(ITALIC) do
+    local init = 1
+    while true do
+      local s, e, inner = masked:find(pat, init)
+      if not s then break end
+      if inner:find('%s$') then
+        init = s + 1
+      else
+        out[#out + 1] = { s, e }
+        init = e + 1
+      end
+    end
+  end
+  return out
+end
+M._italics = italics   -- test seam
+
 local function inline(buf, row, line)
   -- inline code `code`
   local init = 1
@@ -74,6 +110,7 @@ local function inline(buf, row, line)
     mark(buf, row, s, e - 1, { hl_group = 'CSMdInlineCode' })
     init = e + 1
   end
+  line = mask_code(line)
   -- bold **text**
   init = 1
   while true do
@@ -95,16 +132,11 @@ local function inline(buf, row, line)
     init = e + 1
   end
   -- italic *text* or _text_
-  for _, pat in ipairs { '%f[%*]%*([^%*\n]+)%*%f[^%*]', '%f[_]_([^_\n]+)_%f[^_]' } do
-    init = 1
-    while true do
-      local s, e = line:find(pat, init)
-      if not s then break end
-      mark(buf, row, s - 1, s, { conceal = '' })
-      mark(buf, row, e - 1, e, { conceal = '' })
-      mark(buf, row, s, e - 1, { hl_group = 'CSMdItalic' })
-      init = e + 1
-    end
+  for _, sp in ipairs(italics(line)) do
+    local s, e = sp[1], sp[2]
+    mark(buf, row, s - 1, s, { conceal = '' })
+    mark(buf, row, e - 1, e, { conceal = '' })
+    mark(buf, row, s, e - 1, { hl_group = 'CSMdItalic' })
   end
   -- links [text](url): keep text, hide the URL
   init = 1
@@ -133,10 +165,11 @@ end
 -- Displayed width of a cell after inline() hides link URLs and **/`` markers
 -- (padding must match what is actually shown, or the columns drift).
 local function cell_width(s)
+  local hidden = 2 * #italics(s)                    -- *x* / _x_ markers
   s = s:gsub('%[([^%]\n]+)%]%([^%)\n]+%)', '%1')  -- [text](url) → text
   s = s:gsub('%*%*([^%*\n]+)%*%*', '%1')            -- **bold** → bold
   s = s:gsub('`([^`\n]+)`', '%1')                    -- `code` → code
-  return vim.fn.strdisplaywidth(s)
+  return vim.fn.strdisplaywidth(s) - hidden
 end
 
 -- Render contiguous table blocks with padded columns; mark their rows handled.
@@ -341,47 +374,61 @@ end
 -- ── Enable / disable / toggle ─────────────────────────────────────────────────
 
 local enabled = {}   -- bufnr -> true
-local saved   = {}   -- bufnr -> { fm, fe } saved fold settings
+local saved   = {}   -- bufnr -> { [winid] = options before the preview touched them }
 
--- Turn <details> bodies into folds via a scoped foldexpr (restored on disable).
-local function apply_folds(buf)
-  if has_details[buf] then
-    if not saved[buf] then   -- set once; fold_levels updates keep it fresh
-      saved[buf] = { fm = vim.wo.foldmethod, fe = vim.wo.foldexpr }
-      vim.wo.foldmethod = 'expr'
-      vim.wo.foldexpr   = 'v:lua.CSMdFold()'
+local WIN_OPTS = { 'conceallevel', 'concealcursor', 'foldmethod', 'foldexpr' }
+
+-- Conceal + fold options for every window showing `buf`. They are set with
+-- scope=local (`:setlocal`) on exactly those windows: a plain `vim.wo.x = v`
+-- also rewrites the window's global copy, which every buffer opened there
+-- later inherits — code files would lose their folds and gain conceal.
+-- <details> bodies / headings become folds via a scoped foldexpr.
+local function apply_win_opts(buf)
+  local per_win = saved[buf] or {}
+  saved[buf] = per_win
+  for _, win in ipairs(fn.win_findbuf(buf)) do
+    local function set(name, value)
+      api.nvim_set_option_value(name, value, { scope = 'local', win = win })
     end
-  elseif saved[buf] then
-    vim.wo.foldmethod = saved[buf].fm
-    vim.wo.foldexpr   = saved[buf].fe
-    saved[buf] = nil
+    if enabled[buf] then
+      if not per_win[win] then
+        per_win[win] = {}
+        for _, name in ipairs(WIN_OPTS) do
+          per_win[win][name] = api.nvim_get_option_value(name, { win = win })
+        end
+      end
+      set('conceallevel', 2)
+      set('concealcursor', 'nc')   -- reveal markers only while editing the line
+      if has_details[buf] then
+        set('foldmethod', 'expr')
+        set('foldexpr', 'v:lua.CSMdFold()')
+      else
+        set('foldmethod', per_win[win].foldmethod)
+        set('foldexpr', per_win[win].foldexpr)
+      end
+    elseif per_win[win] then
+      for _, name in ipairs(WIN_OPTS) do set(name, per_win[win][name]) end
+      per_win[win] = nil
+    end
   end
-end
-
-local function set_conceal(on)
-  if on then
-    vim.wo.conceallevel = 2
-    vim.wo.concealcursor = 'nc'   -- reveal markers only while editing the line
-  else
-    vim.wo.conceallevel = 0
+  for win in pairs(per_win) do
+    if not api.nvim_win_is_valid(win) then per_win[win] = nil end
   end
 end
 
 function M.enable(buf)
   buf = buf or api.nvim_get_current_buf()
   enabled[buf] = true
-  set_conceal(true)
   render(buf)
-  apply_folds(buf)
+  apply_win_opts(buf)
 end
 
 function M.disable(buf)
   buf = buf or api.nvim_get_current_buf()
   enabled[buf] = nil
   api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-  set_conceal(false)
   has_details[buf] = false
-  apply_folds(buf)   -- restores foldmethod
+  apply_win_opts(buf)   -- restores conceal + fold settings
 end
 
 function M.toggle(buf)
@@ -392,13 +439,19 @@ end
 -- ── Heading navigation & TOC ──────────────────────────────────────────────────
 
 local function headings(buf)
-  local out = {}
+  local out, in_code = {}, false
   for i, l in ipairs(api.nvim_buf_get_lines(buf, 0, -1, false)) do
-    local h, t = l:match('^(#+)%s+(.*)')
-    if h then out[#out + 1] = { lnum = i, level = #h, text = t } end
+    -- `# comment` inside a fenced block is code, not a heading.
+    if l:match('^%s*```') then
+      in_code = not in_code
+    elseif not in_code then
+      local h, t = l:match('^(#+)%s+(.*)')
+      if h then out[#out + 1] = { lnum = i, level = #h, text = t } end
+    end
   end
   return out
 end
+M._headings = headings   -- test seam
 
 function M.goto_heading(dir)
   local cur = api.nvim_win_get_cursor(0)[1]
@@ -430,9 +483,13 @@ local function links(buf)
   return out
 end
 
+-- GitHub-style anchor: lowercase, drop punctuation, each space becomes '-'.
+-- Bytes >= 0x80 are kept — `%w` is ASCII-only, and stripping them would turn
+-- every non-ASCII heading into the same empty slug.
 local function slugify(text)
-  return text:lower():gsub('[^%w%s-]', ''):gsub('%s+', '-')
+  return (fn.tolower(text):gsub('[^%w%s_\128-\255-]', ''):gsub('%s', '-'))
 end
+M._slugify = slugify   -- test seam
 
 -- Jump the cursor to the next/prev link (wraps around).
 function M.goto_link(dir)
@@ -450,7 +507,8 @@ function M.goto_link(dir)
   else
     for i = #ls, 1, -1 do
       local lk = ls[i]
-      if lk.lnum < row or (lk.lnum == row and lk.s < col) then target = lk; break end
+      -- `lk.e < col`, not `lk.s`: the cursor rests inside the link it last jumped to.
+      if lk.lnum < row or (lk.lnum == row and lk.e < col) then target = lk; break end
     end
     target = target or ls[#ls]
   end
@@ -462,7 +520,8 @@ end
 -- (relative to the buffer's dir) opened in the center window (reused if loaded).
 function M.open_target(target, buf)
   if target:match('^#') then
-    local slug = slugify(target:gsub('^#', ''))
+    local raw = target:gsub('^#', ''):gsub('%%(%x%x)', function(h) return string.char(tonumber(h, 16)) end)
+    local slug = slugify(raw)
     for _, h in ipairs(headings(buf)) do
       if slugify(h.text) == slug then
         api.nvim_win_set_cursor(0, { h.lnum, 0 }); vim.cmd 'normal! zz'; return
@@ -509,8 +568,10 @@ function M.open_target(target, buf)
   end
 end
 
--- Follow the link under the cursor (or the next one on the line).
-function M.follow_link()
+-- Follow the link under the cursor (or the next one on the line). With no
+-- markdown link on the line the key keeps its usual meaning: `fallback` is
+-- 'cr' (plain <CR>) or 'gx' (open the bare URL under the cursor).
+function M.follow_link(fallback)
   local buf = api.nvim_get_current_buf()
   local pos = api.nvim_win_get_cursor(0)
   local row, col = pos[1], pos[2] + 1
@@ -521,8 +582,17 @@ function M.follow_link()
       if not best and lk.s >= col then best = lk end
     end
   end
-  if not best then vim.notify('No link under cursor', vim.log.levels.INFO); return end
-  M.open_target(best.target, buf)
+  if best then M.open_target(best.target, buf); return end
+  if fallback == 'cr' then
+    api.nvim_feedkeys(vim.keycode '<CR>', 'n', false)
+    return
+  end
+  local url = fallback == 'gx' and fn.expand('<cfile>') or ''
+  if url:match('^https?://') or url:match('^mailto:') or url:match('^www%.') then
+    M.open_target(url, buf)   -- same scheme allow-list as markdown links
+    return
+  end
+  vim.notify('No link under cursor', vim.log.levels.INFO)
 end
 
 function M.toc()
@@ -544,12 +614,20 @@ function M.yank_code()
   local buf   = api.nvim_get_current_buf()
   local cur   = api.nvim_win_get_cursor(0)[1]
   local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
-  local top
-  for i = cur, 1, -1 do if lines[i]:match('^%s*```') then top = i; break end end
+  -- Pair fences from the top: the nearest ``` above the cursor may be the
+  -- *closing* fence of an earlier block, with only prose in between.
+  local top, bot, open
+  for i, l in ipairs(lines) do
+    if l:match('^%s*```') then
+      if not open then
+        open = i
+      else
+        if open <= cur and cur <= i then top, bot = open, i; break end
+        open = nil
+      end
+    end
+  end
   if not top then vim.notify('Not inside a code block', vim.log.levels.INFO); return end
-  local bot
-  for i = top + 1, #lines do if lines[i]:match('^%s*```') then bot = i; break end end
-  if not bot then return end
   local body = {}
   for i = top + 1, bot - 1 do body[#body + 1] = lines[i] end
   vim.fn.setreg('+', table.concat(body, '\n'))
@@ -567,8 +645,9 @@ local function apply_focus(buf)
   local cur   = api.nvim_win_get_cursor(0)[1]
   local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
   local top, bot = 1, #lines
-  for i = cur, 1, -1 do if lines[i]:match('^#+%s') then top = i; break end end
-  for i = cur + 1, #lines do if lines[i]:match('^#+%s') then bot = i - 1; break end end
+  for _, h in ipairs(headings(buf)) do
+    if h.lnum <= cur then top = h.lnum else bot = h.lnum - 1; break end
+  end
   for i = 1, #lines do
     if (i < top or i > bot) and #lines[i] > 0 then
       pcall(api.nvim_buf_set_extmark, buf, focus_ns, i - 1, 0, {
@@ -622,9 +701,9 @@ function M.setup()
         vim.tbl_extend('force', o, { desc = 'Next link' }))
       vim.keymap.set('n', '[l', function() M.goto_link(-1) end,
         vim.tbl_extend('force', o, { desc = 'Prev link' }))
-      vim.keymap.set('n', '<CR>', M.follow_link,
+      vim.keymap.set('n', '<CR>', function() M.follow_link('cr') end,
         vim.tbl_extend('force', o, { desc = 'Follow link' }))
-      vim.keymap.set('n', 'gx', M.follow_link,
+      vim.keymap.set('n', 'gx', function() M.follow_link('gx') end,
         vim.tbl_extend('force', o, { desc = 'Follow link (url/file)' }))
     end,
   })
@@ -633,13 +712,13 @@ function M.setup()
       if not enabled[a.buf] then return end
       if timer then timer:stop() end
       timer = vim.defer_fn(function()
-        if enabled[a.buf] then render(a.buf); apply_folds(a.buf) end
+        if enabled[a.buf] then render(a.buf); apply_win_opts(a.buf) end
       end, 150)
     end,
   })
   -- Restore conceal when returning to an enabled buffer's window.
   api.nvim_create_autocmd('BufWinEnter', {
-    callback = function(a) if enabled[a.buf] then set_conceal(true) end end,
+    callback = function(a) if enabled[a.buf] then apply_win_opts(a.buf) end end,
   })
 end
 

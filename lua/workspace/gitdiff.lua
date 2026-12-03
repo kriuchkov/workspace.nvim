@@ -35,17 +35,10 @@ end
 -- Ordered changed-file list (for ]f/[f cycling) — staged and working-tree
 -- entries, mirroring the CHANGES panel so navigation matches what's on screen.
 local function changed_files(cwd)
-  local out = fn.systemlist { 'git', '-C', cwd, 'status', '--porcelain=v1' }
   local files = {}
-  for _, line in ipairs(out) do
-    if #line >= 4 then
-      local x, y = line:sub(1, 1), line:sub(2, 2)
-      local path = line:sub(4)
-      path = path:match('^"(.+)"$') or path
-      path = path:match('.+ %-> (.+)') or path
-      if x ~= ' ' and x ~= '?' and x ~= '!' then files[#files + 1] = { path = path, staged = true } end
-      if y ~= ' ' then files[#files + 1] = { path = path, staged = false } end
-    end
+  for _, e in ipairs(require('workspace.git_ui').status_entries(cwd) or {}) do
+    if e.x ~= ' ' and e.x ~= '?' and e.x ~= '!' then files[#files + 1] = { path = e.path, staged = true } end
+    if e.y ~= ' ' then files[#files + 1] = { path = e.path, staged = false } end
   end
   return files
 end
@@ -70,9 +63,25 @@ local function begin_view()
   if M._view and not api.nvim_win_is_valid(M._view.center) then M._view = nil end
   if not M._view then
     local cwin = require('workspace.shell').center()
-    M._view = { center = cwin, prev = api.nvim_win_get_buf(cwin) }
+    local prev = api.nvim_win_get_buf(cwin)
+    M._view = { center = cwin, prev = prev }
+    -- A wipe-on-hide screen (home, dirdash) would be gone by the time `q` wants
+    -- it back; park it hidden for the lifetime of the view instead.
+    local bh = vim.bo[prev].bufhidden
+    if bh == 'wipe' or bh == 'delete' or bh == 'unload' then
+      vim.bo[prev].bufhidden = 'hide'
+      M._view.prev_bh = bh
+    end
   end
   return M._view
+end
+
+-- Delete one of our parked buffers unless a window still shows it.
+local function drop_hidden(buf)
+  if buf and api.nvim_buf_is_valid(buf) and #fn.win_findbuf(buf) == 0 then
+    vim.b[buf].cs_gitdiff = nil   -- housekeeping, not the user leaving the view
+    pcall(api.nvim_buf_delete, buf, { force = true })
+  end
 end
 
 -- Winbars on our scratch buffers must survive WinEnter: workspace.winbar wipes
@@ -131,6 +140,9 @@ local function teardown()
           pcall(api.nvim_win_close, w, true)
         elseif v.prev and api.nvim_buf_is_valid(v.prev) then
           pcall(api.nvim_win_set_buf, w, v.prev)
+        else
+          -- Nothing to go back to: leave an empty buffer rather than a dead diff pane.
+          pcall(api.nvim_win_call, w, function() vim.cmd 'enew' end)
         end
       end
       -- Whatever real buffer the window ends on gets its breadcrumb back.
@@ -139,10 +151,36 @@ local function teardown()
       end
     end
   end
+  if v.prev_bh and v.prev and api.nvim_buf_is_valid(v.prev) then
+    vim.bo[v.prev].bufhidden = v.prev_bh
+    drop_hidden(v.prev)   -- abandoned view: honour the original wipe-on-hide
+  end
+  if v.list then drop_hidden(v.list.buf) end
   busy = false
 end
 
 M.close = teardown
+
+-- `q` inside a view: a diff/commit opened from a commit list goes back to that
+-- list (cursor where it was); anything else closes the whole view.
+local function back()
+  local v = M._view
+  local l = v and v.list
+  if l and api.nvim_buf_is_valid(l.buf) and api.nvim_win_is_valid(v.center)
+     and api.nvim_win_get_buf(v.center) ~= l.buf then
+    busy = true
+    clear_extra()
+    v.nav = nil
+    api.nvim_win_set_buf(v.center, l.buf)
+    api.nvim_set_current_win(v.center)
+    vim.wo[v.center].cursorline = true
+    set_winbar(v.center, l.winbar)
+    pcall(api.nvim_win_set_cursor, v.center, l.cursor)
+    busy = false
+    return
+  end
+  teardown()
+end
 
 -- A diff scratch buffer got wiped outside our own render/teardown — i.e. the
 -- user opened another file into a diff pane, or closed one with :q. Drop the
@@ -168,8 +206,8 @@ local function scratch(lines, name, ft)
   vim.bo[b].swapfile   = false
   vim.b[b].cs_gitdiff  = true   -- tag for the BufWipeout view watcher
   pcall(api.nvim_buf_set_name, b, name)
-  vim.keymap.set('n', 'q',     M.close, { buffer = b, nowait = true, silent = true })
-  vim.keymap.set('n', '<Esc>', M.close, { buffer = b, nowait = true, silent = true })
+  vim.keymap.set('n', 'q',     back, { buffer = b, nowait = true, silent = true })
+  vim.keymap.set('n', '<Esc>', back, { buffer = b, nowait = true, silent = true })
   return b
 end
 
@@ -216,8 +254,8 @@ function M.file_diff(cwd, path, opts)
       -- No diff for the requested pair → show everything vs HEAD instead.
       local ll, llab, rl, rlab = sides(cwd, path, 'head')
       if same(ll, rl) then
-        vim.notify('No changes for ' .. path, vim.log.levels.INFO)
-        return
+        if not opts.quiet then vim.notify('No changes for ' .. path, vim.log.levels.INFO) end
+        return false
       end
       left_lines, left_label, right_lines, right_label = ll, llab, rl, rlab
     end
@@ -227,6 +265,12 @@ function M.file_diff(cwd, path, opts)
   busy = true   -- our own scratch churn below must not trip the BufWipeout watcher
   local v = begin_view()
   clear_extra()
+  -- A diff that was not opened from the commit list must not `q` back into it.
+  if v.list and not opts.from_list then
+    local stale = v.list.buf
+    v.list = nil
+    vim.schedule(function() drop_hidden(stale) end)
+  end
   -- Remember the changed-file cursor for ]f/[f, if the caller supplied one.
   v.nav = opts.files and { cwd = cwd, files = opts.files, idx = opts.idx } or nil
 
@@ -242,7 +286,7 @@ function M.file_diff(cwd, path, opts)
   local rwin = api.nvim_get_current_win()
   local rb   = scratch(right_lines, 'diff:new ' .. right_label, ft)
   api.nvim_win_set_buf(rwin, rb)
-  local hint = v.nav and '   ]f/[f files   ]c/[c hunks   q close' or '   ]c/[c hunks   q close'
+  local hint = (v.nav and '   ]f/[f files' or '') .. '   ]c/[c hunks   q ' .. (v.list and 'back' or 'close')
   set_winbar(rwin, '  ▶ ' .. right_label .. pos .. hint)
   v.extra = { rwin }
 
@@ -263,6 +307,7 @@ function M.file_diff(cwd, path, opts)
   api.nvim_set_current_win(rwin)
   api.nvim_win_call(rwin, function() pcall(vim.cmd, 'normal! gg]c') end)
   busy = false
+  return true
 end
 
 -- Step to the next/prev changed file in the active diff view.
@@ -271,12 +316,16 @@ local function step_file(delta)
   if not (v and v.nav) then return end
   local n = v.nav
   local i = n.idx + delta
-  if i < 1 or i > #n.files then
-    vim.notify('No more changed files', vim.log.levels.INFO)
-    return
+  -- Entries with nothing to show (untracked directory, submodule, empty new
+  -- file) are skipped, otherwise the cursor could never get past them.
+  while i >= 1 and i <= #n.files do
+    local f = n.files[i]
+    if M.file_diff(n.cwd, f.path, { files = n.files, idx = i, staged = f.staged, quiet = true }) then
+      return
+    end
+    i = i + delta
   end
-  local f = n.files[i]
-  M.file_diff(n.cwd, f.path, { files = n.files, idx = i, staged = f.staged })
+  vim.notify('No more changed files', vim.log.levels.INFO)
 end
 function M.next_file() step_file(1)  end
 function M.prev_file() step_file(-1) end
@@ -351,15 +400,24 @@ local function commit_list(cwd, title, commits, on_select)
   vim.bo[buf].modifiable = false
   local lns = api.nvim_create_namespace('cs_gitlog')
   for _, h in ipairs(hls) do api.nvim_buf_add_highlight(buf, lns, h[4], h[1], h[2], h[3]) end
+  -- The list outlives the commit it opens, so `q` there can come back to it.
+  vim.bo[buf].bufhidden = 'hide'
+  local old = v.list and v.list.buf
+  v.list = { buf = buf, winbar = '  ' .. title .. '   <CR> open   q close', cursor = { 1, 0 } }
   api.nvim_win_set_buf(v.center, buf)
   api.nvim_set_current_win(v.center)
+  if old ~= buf then drop_hidden(old) end
   vim.wo[v.center].cursorline = true
-  set_winbar(v.center, '  ' .. title .. '   <CR> open   q back')
+  set_winbar(v.center, v.list.winbar)
   busy = false
 
   vim.keymap.set('n', '<CR>', function()
     local c = row_to_commit[api.nvim_win_get_cursor(v.center)[1]]
-    if c then on_select(c) end
+    if not c then return end
+    if M._view and M._view.list and M._view.list.buf == buf then
+      M._view.list.cursor = api.nvim_win_get_cursor(v.center)
+    end
+    on_select(c)
   end, { buffer = buf, nowait = true, silent = true })
 end
 
@@ -368,7 +426,7 @@ function M.file_history(cwd, path)
   local out = fn.systemlist { 'git', '-C', cwd, 'log', '-n', '500',
     '--format=' .. LOG_FMT, '--date=short', '--', path }
   commit_list(cwd, 'HISTORY  ' .. path, parse_log(out), function(c)
-    M.file_diff(cwd, path, { left = c.hash .. '^', right = c.hash })
+    M.file_diff(cwd, path, { left = c.hash .. '^', right = c.hash, from_list = true })
   end)
 end
 
@@ -386,19 +444,27 @@ function M.repo_log(cwd)
     local buf = scratch(diff, 'commit ' .. c.hash, 'git')
     api.nvim_win_set_buf(v.center, buf)
     api.nvim_set_current_win(v.center)
-    set_winbar(v.center, '  commit ' .. c.hash .. '  ' .. c.subject)
+    set_winbar(v.center, '  commit ' .. c.hash .. '  ' .. c.subject .. '   q back')
     busy = false
   end)
 end
 
 -- ── entry points ─────────────────────────────────────────────────────────────────
 
-local function repo_root(cwd)
-  cwd = cwd or fn.getcwd()
-  local top = fn.systemlist({ 'git', '-C', cwd, 'rev-parse', '--show-toplevel' })[1]
-  -- On failure systemlist returns the "fatal: …" stderr line; fall back to cwd.
-  if vim.v.shell_error ~= 0 then return cwd end
-  return (top and top ~= '') and top or cwd
+-- Git toplevel for `dir` (default: the active repo, which is not necessarily
+-- the cwd in a multi-repo workspace). nil — after saying so — outside a repo.
+local function repo_root(dir)
+  if not dir then
+    local ok, repos = pcall(require, 'workspace.repos')
+    dir = (ok and repos.active_cwd()) or fn.getcwd()
+  end
+  local top = fn.systemlist({ 'git', '-C', dir, 'rev-parse', '--show-toplevel' })[1]
+  -- On failure systemlist returns the "fatal: …" stderr line, not a path.
+  if vim.v.shell_error ~= 0 or not top or top == '' then
+    vim.notify('Not a git repository: ' .. fn.fnamemodify(dir, ':~'), vim.log.levels.WARN)
+    return nil
+  end
+  return top
 end
 
 function M.setup()
@@ -406,10 +472,18 @@ function M.setup()
   local map = vim.keymap.set
   local function cur_rel()
     local abs = fn.expand('%:p')
-    if abs == '' then return nil, nil end
+    if abs == '' then
+      vim.notify('No file in buffer', vim.log.levels.WARN)
+      return nil, nil
+    end
     local root = repo_root(fn.expand('%:p:h'))
+    if not root then return nil, nil end
     local rel  = (abs:sub(1, #root) == root) and abs:sub(#root + 2) or fn.fnamemodify(abs, ':.')
     return root, rel
+  end
+  local function log()
+    local root = repo_root()
+    if root then M.repo_log(root) end
   end
 
   map('n', '<leader>gd', M.diff_current,
@@ -418,7 +492,7 @@ function M.setup()
     local root, rel = cur_rel()
     if rel then M.file_history(root, rel) end
   end, { desc = 'Git: file history', silent = true })
-  map('n', '<leader>gl', function() M.repo_log(repo_root()) end,
+  map('n', '<leader>gl', log,
     { desc = 'Git: repo log', silent = true })
   map('n', '<leader>gD', M.close, { desc = 'Git: close diff', silent = true })
 
@@ -426,9 +500,9 @@ function M.setup()
   cmd('WSDiff',        function() M.diff_current() end, { desc = 'Side-by-side diff of the current file' })
   cmd('WSFileHistory', function()
     local root, rel = cur_rel()
-    if rel then M.file_history(root, rel) else vim.notify('No file in buffer', vim.log.levels.WARN) end
+    if rel then M.file_history(root, rel) end
   end, { desc = 'Commit history of the current file' })
-  cmd('WSLog',       function() M.repo_log(repo_root()) end, { desc = 'Repo commit log' })
+  cmd('WSLog',       log,                                    { desc = 'Repo commit log' })
   cmd('WSDiffClose', function() M.close() end,              { desc = 'Close the git diff view' })
 end
 
