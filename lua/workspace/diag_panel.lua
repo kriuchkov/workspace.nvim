@@ -36,7 +36,8 @@ local function render()
   local names, keep_row = {}, nil   -- file tail per buffer: one lookup, not one per row
   S.items = {}
   if #all == 0 then
-    lines = { '  No diagnostics' }
+    lines = { '  ✓ no problems' }
+    hls[1] = { { 'CSUiOk', 0, -1 } }
   else
     for _, d in ipairs(all) do
       local sev  = SEV[d.severity] or SEV[vim.diagnostic.severity.INFO]
@@ -46,8 +47,12 @@ local function render()
         names[d.bufnr] = file
       end
       local msg  = (d.message or ''):gsub('%s*\n%s*', ' ')
-      lines[#lines + 1] = string.format('%s %s:%d  %s', sev.ic, file, d.lnum + 1, msg)
-      hls[#lines]       = { hl = sev.hl, w = #sev.ic }
+      -- Column 0 stays blank: workspace.ui draws the selection bar there.
+      local pos  = ':' .. (d.lnum + 1)
+      lines[#lines + 1] = string.format(' %s %s%s  %s', sev.ic, file, pos, msg)
+      local f0 = 2 + #sev.ic
+      hls[#lines] = { { sev.hl, 1, 1 + #sev.ic }, { 'CSUiStrong', f0, f0 + #file },
+                      { 'CSUiMuted', f0 + #file, f0 + #file + #pos } }
       local id = ident(d)
       S.items[#lines]   = { bufnr = d.bufnr, lnum = d.lnum, col = d.col, id = id }
       if id == keep and not keep_row then keep_row = #lines end
@@ -57,10 +62,16 @@ local function render()
   api.nvim_buf_set_lines(S.buf, 0, -1, false, lines)
   vim.bo[S.buf].modifiable = false
   api.nvim_buf_clear_namespace(S.buf, ns, 0, -1)
-  for i, h in pairs(hls) do
-    api.nvim_buf_add_highlight(S.buf, ns, h.hl, i - 1, 0, h.w)
+  for i, row in pairs(hls) do
+    for _, h in ipairs(row) do
+      api.nvim_buf_add_highlight(S.buf, ns, h[1], i - 1, h[2], h[3])
+    end
   end
   if keep_row then pcall(api.nvim_win_set_cursor, S.win, { keep_row, 0 }) end
+  local n = #all
+  require('workspace.ui').panel(S.buf, 'Diagnostics', n == 0 and 'no problems'
+    or (n .. (n == 1 and ' problem' or ' problems')))
+  if S.bar then S.bar() end
 end
 
 -- A language server publishes diagnostics file by file: one DiagnosticChanged
@@ -133,9 +144,10 @@ function M.open(anchor_win)
   wo.wrap = false; wo.cursorline = true; wo.winfixwidth = true
   -- Keymap hints live in the winbar: always visible, unlike a footer line that
   -- scrolls away once the list is longer than the panel.
-  wo.winbar = '%#Title# Diagnostics %#CSInfo# <CR> open  f fix  c claude  q close'
-  -- workspace.winbar wipes nofile winbars on WinEnter unless flagged.
-  pcall(api.nvim_win_set_var, S.win, 'cs_winbar', true)
+  local ui = require('workspace.ui')
+  ui.set_winbar(S.win, nil, nil,
+    { { '<CR>', 'open' }, { 'f', 'fix' }, { 'c', 'claude' }, { 'r', 'refresh' }, { 'q', 'close' } })
+  S.bar = ui.selection(S.win, S.buf, function(r) return S.items[r] ~= nil end)
 
   local o = { buffer = S.buf, nowait = true, silent = true }
   vim.keymap.set('n', '<CR>', jump,       o)

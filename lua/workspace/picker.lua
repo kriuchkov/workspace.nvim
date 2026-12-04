@@ -41,11 +41,22 @@ local function scratch()
   return b
 end
 
--- Prompt (top) and results (bottom) share one frame: the prompt's tee'd bottom
--- border acts as the divider, and the results box omits its own top edge.
-local B_PROMPT  = { '╭', '─', '╮', '│', '┤', '─', '├', '│' }
-local B_RESULTS = { '', '', '', '│', '╯', '─', '╰', '│' }
+-- Prompt (top), results (bottom) and preview (right) share one frame: the
+-- prompt's tee'd bottom border is the divider under it, the results box omits
+-- its own top edge, and the preview has no left edge — the list's right edge
+-- is the divider, joined to the outer frame with ┬ / ┴.
+local B_PROMPT    = { '╭', '─', '╮', '│', '┤', '─', '├', '│' }
+local B_RESULTS   = { '', '', '', '│', '╯', '─', '╰', '│' }
+local B_PROMPT_P  = { '╭', '─', '┬', '│', '┤', '─', '├', '│' }
+local B_RESULTS_P = { '', '', '', '│', '┴', '─', '╰', '│' }
+local B_PREVIEW   = { '', '─', '╮', '│', '╯', '─', '', '' }
 local BORDER_HL = 'FloatBorder:CSPickerBorder,FloatTitle:CSPickerTitle'
+local HINT_HL   = { key = 'CSPickerKey', action = 'CSPickerAction', edge = 'CSPickerBorder' }
+
+local function footer(hints)
+  if type(hints) == 'string' then return { { hints, 'CSPickerBorder' } } end
+  return require('workspace.ui').hint_chunks(hints, HINT_HL)
+end
 
 local PNS = api.nvim_create_namespace 'cs_picker_prompt'
 
@@ -56,7 +67,7 @@ local function open_windows(has_preview)
   local col = math.floor((vim.o.columns - W) / 2)
 
   local list_w = has_preview and math.floor(W * 0.42) or W
-  local prev_w = W - list_w - 3
+  local prev_w = W - list_w - 1
 
   local function mk(buf, cfg, border, wh)
     cfg.style, cfg.relative, cfg.zindex, cfg.noautocmd, cfg.border = 'minimal', 'editor', 100, true, border
@@ -68,17 +79,21 @@ local function open_windows(has_preview)
 
   P.prompt_win = mk(P.prompt_buf,
     { row = row, col = col, width = list_w, height = 1, title = ' ' .. P.title .. ' ', title_pos = 'left' },
-    B_PROMPT, 'Normal:CSPickerPrompt,' .. BORDER_HL)
+    has_preview and B_PROMPT_P or B_PROMPT, 'Normal:CSPickerPrompt,' .. BORDER_HL)
   P.list_win = mk(P.list_buf,
-    { row = row + 2, col = col, width = list_w, height = math.max(1, H - 2),
-      footer = P.hints, footer_pos = 'right' },
-    B_RESULTS, 'Normal:CSPickerList,CursorLine:CSPickerSel,' .. BORDER_HL .. ',FloatFooter:CSPickerBorder')
+    -- row + 3: below the prompt's bottom border, which would cover the first result.
+    { row = row + 3, col = col, width = list_w, height = math.max(1, H - 2),
+      footer = footer(P.hints), footer_pos = 'left' },
+    has_preview and B_RESULTS_P or B_RESULTS,
+    'Normal:CSPickerList,CursorLine:CSPickerSel,' .. BORDER_HL .. ',FloatFooter:CSPickerBorder')
   vim.wo[P.list_win].cursorline = true
 
   if has_preview then
+    -- No left edge: its first column is right after the list's right edge.
     P.prev_win = mk(P.prev_buf,
-      { row = row, col = col + list_w + 3, width = prev_w, height = H, title = ' Preview ', title_pos = 'left' },
-      'rounded', 'Normal:CSPickerPrev,' .. BORDER_HL)
+      { row = row, col = col + list_w + 2, width = prev_w, height = H,
+        title = { { ' Preview ', 'CSPickerPrevTitle' } }, title_pos = 'left' },
+      B_PREVIEW, 'Normal:CSPickerPrev,FloatBorder:CSPickerPrevBorder')
     vim.wo[P.prev_win].wrap = false
   end
 end
@@ -120,8 +135,10 @@ local function set_title()
   if not (P and P.prompt_win and api.nvim_win_is_valid(P.prompt_win)) then return end
   local n = P.total or #P.matches
   local shown = n == 0 and 0 or math.min(P.sel, n)
-  pcall(api.nvim_win_set_config, P.prompt_win,
-    { title = string.format(' %s   %d/%d%s ', P.title, shown, n, P.more and '+' or ''), title_pos = 'left' })
+  pcall(api.nvim_win_set_config, P.prompt_win, { title = {
+    { ' ' .. P.title, 'CSPickerTitle' },
+    { string.format(' · %d/%d%s ', shown, n, P.more and '+' or ''), 'CSPickerCount' },
+  }, title_pos = 'left' })
 end
 
 -- Icon + match highlights for rows up to `upto`. Done on demand, for the rows
@@ -202,7 +219,7 @@ function M._schedule_preview()
     api.nvim_buf_clear_namespace(P.prev_buf, NS, 0, -1)
     pcall(function() vim.bo[P.prev_buf].filetype = pv.ft or '' end)
     local ttl = (it and it.path) and (' ' .. fn.fnamemodify(it.path, ':t') .. ' ') or ' Preview '
-    pcall(api.nvim_win_set_config, P.prev_win, { title = ttl, title_pos = 'left' })
+    pcall(api.nvim_win_set_config, P.prev_win, { title = { { ttl, 'CSPickerPrevTitle' } }, title_pos = 'left' })
     if pv.lnum and pv.lnum > 0 then
       local n = api.nvim_buf_line_count(P.prev_buf)
       local l = math.min(pv.lnum, n)
@@ -372,7 +389,9 @@ function M.open(opts)
     origin_win = origin, origin_buf = api.nvim_win_get_buf(origin),
     origin_cur = api.nvim_win_get_cursor(origin),
     query = '', sel = 1, matches = {}, items = {}, title = opts.title or 'Pick',
-    hints = opts.hints or (opts.preview and ' ↵ open · ^n/^p · ^f/^b preview · esc ' or ' ↵ open · ^n/^p · esc '),
+    hints = opts.hints or (opts.preview
+      and { { '<CR>', 'open' }, { '<C-n>/<C-p>', 'move' }, { '<C-f>/<C-b>', 'preview' }, { '<Esc>', 'close' } }
+      or  { { '<CR>', 'open' }, { '<C-n>/<C-p>', 'move' }, { '<Esc>', 'close' } }),
     preview = opts.preview, on_select = opts.on_select, on_cancel = opts.on_cancel,
     dynamic = opts.dynamic,
     prompt_buf = scratch(), list_buf = scratch(),
@@ -699,8 +718,14 @@ local function setup_highlights()
   hi(0, 'CSPickerSel',        { bg = c.bg_sel })
   hi(0, 'CSPickerMatch',      { fg = c.cyan,   bold = true })
   hi(0, 'CSPickerPrevLine',   { bg = c.bg_sel })
-  hi(0, 'CSPickerBorder',     { fg = c.fg_dim, bg = c.bg_dark })
-  hi(0, 'CSPickerTitle',      { fg = c.cyan,   bg = c.bg_dark, bold = true })
+  hi(0, 'CSPickerBorder',     { fg = c.fg_faint, bg = c.bg_dark })
+  hi(0, 'CSPickerTitle',      { fg = c.fg,     bg = c.bg_dark, bold = true })
+  hi(0, 'CSPickerCount',      { fg = c.fg_dim, bg = c.bg_dark })
+  hi(0, 'CSPickerKey',        { fg = c.fg_dim, bg = c.bg_dark })
+  hi(0, 'CSPickerAction',     { fg = c.fg,     bg = c.bg_dark })
+  -- One frame around all three windows: the preview's edge is the list's colour.
+  hi(0, 'CSPickerPrevBorder', { fg = c.fg_faint, bg = c.bg_dark })
+  hi(0, 'CSPickerPrevTitle',  { fg = c.fg, bg = c.bg_dark, bold = true })
   hi(0, 'CSPickerPromptIcon', { fg = c.green,  bg = c.bg_dark, bold = true })
   hi(0, 'CSPickerHint',       { fg = c.fg_dim, bg = c.bg_dark, italic = true })
 end

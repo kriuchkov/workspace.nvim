@@ -25,4 +25,13 @@ corresponding upstream project still apply to that derived code.
 > meant to be permissively licensed, consider replacing this module with a
 > permissively-licensed equivalent or your own implementation.
 
+## Demo image
+
+`docs/demo.svg` draws its icons as outlines copied from JetBrainsMono Nerd Font:
+glyphs of [Font Awesome Free](https://fontawesome.com/license/free) (CC BY 4.0),
+[Material Design Icons](https://pictogrammers.com/docs/general/license/) and
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (OFL-1.1), as patched
+by [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) (see its
+[license notes](https://github.com/ryanoasis/nerd-fonts/blob/master/LICENSE)).
+
 Full upstream license texts are available in each project's repository.

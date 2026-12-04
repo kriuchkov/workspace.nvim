@@ -88,8 +88,8 @@ end
 -- the winbar of any nofile buffer unless the window carries this flag. `text` is
 -- literal (labels, commit subjects) so `%` is escaped — a raw `%` would be read
 -- as a statusline item (`%=`, `%f`, …) and garble the bar.
-local function set_winbar(win, text)
-  vim.wo[win].winbar = (text:gsub('%%', '%%%%'))
+local function set_winbar(win, text, raw)
+  vim.wo[win].winbar = raw and text or (text:gsub('%%', '%%%%'))
   pcall(api.nvim_win_set_var, win, 'cs_winbar', true)
 end
 
@@ -174,7 +174,7 @@ local function back()
     api.nvim_win_set_buf(v.center, l.buf)
     api.nvim_set_current_win(v.center)
     vim.wo[v.center].cursorline = true
-    set_winbar(v.center, l.winbar)
+    set_winbar(v.center, l.winbar, true)
     pcall(api.nvim_win_set_cursor, v.center, l.cursor)
     busy = false
     return
@@ -369,48 +369,41 @@ local function parse_log(out)
 end
 
 -- A center-window list of commits. `on_select(commit)` fires on <CR>.
-local function commit_list(cwd, title, commits, on_select)
-  local lines, hls = {}, {}
-  local function add(s, hl)
-    lines[#lines + 1] = s
-    if hl then hls[#hls + 1] = { #lines - 1, 0, -1, hl } end
-  end
-  add('')
-  add('  ' .. title, 'CSTreeDir')
-  add('')
-  local row_to_commit = {}
+local function commit_list(cwd, kind, subject, commits, on_select)
+  local ui = require('workspace.ui')
+  local d  = ui.doc()
+  local title = kind .. ' · ' .. subject
+  local dw = 0
+  for _, c in ipairs(commits) do dw = math.max(dw, #c.date) end
   for _, c in ipairs(commits) do
-    add(('  %s  %s  %s'):format(c.hash, c.date, c.subject))
-    row_to_commit[#lines] = c
-    hls[#hls + 1] = { #lines - 1, 2, 2 + #c.hash, 'DiagnosticHint' }               -- hash
-    hls[#hls + 1] = { #lines - 1, 4 + #c.hash, 4 + #c.hash + #c.date, 'Comment' }   -- date
+    d:line({ { '  ' }, { c.hash, 'CSUiAccent' }, { '  ' }, { ui.pad(c.date, dw), 'CSUiMuted' },
+             { '  ' .. c.subject }, { '  ' .. c.author, 'CSUiFaint' } }, c)
   end
-  if #commits == 0 then add('  (no commits)', 'Comment') end
-  add('')
-  add('  <CR> open   q back', 'CSInfo')
+  if #commits == 0 then d:note('no commits') end
 
   busy = true
   local v = begin_view()
   clear_extra()
-  local buf = scratch(lines, title, 'cs_gitlog')
-  vim.bo[buf].modifiable = true
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].modifiable = false
-  local lns = api.nvim_create_namespace('cs_gitlog')
-  for _, h in ipairs(hls) do api.nvim_buf_add_highlight(buf, lns, h[4], h[1], h[2], h[3]) end
+  local buf = scratch(d.lines, title, 'cs_gitlog')
+  d:paint(buf, api.nvim_create_namespace('cs_gitlog'))
+  ui.panel(buf, kind, subject)
   -- The list outlives the commit it opens, so `q` there can come back to it.
   vim.bo[buf].bufhidden = 'hide'
   local old = v.list and v.list.buf
-  v.list = { buf = buf, winbar = '  ' .. title .. '   <CR> open   q close', cursor = { 1, 0 } }
+  local first = d:first_item() or 1
+  v.list = { buf = buf, cursor = { first, 0 },
+             winbar = ui.winbar(title, #commits, { { '<CR>', 'open' }, { 'q', 'close' } }) }
   api.nvim_win_set_buf(v.center, buf)
   api.nvim_set_current_win(v.center)
   if old ~= buf then drop_hidden(old) end
   vim.wo[v.center].cursorline = true
-  set_winbar(v.center, v.list.winbar)
+  set_winbar(v.center, v.list.winbar, true)
+  pcall(api.nvim_win_set_cursor, v.center, v.list.cursor)
+  ui.selection(v.center, buf, function(r) return d:item(r) ~= nil end)
   busy = false
 
   vim.keymap.set('n', '<CR>', function()
-    local c = row_to_commit[api.nvim_win_get_cursor(v.center)[1]]
+    local c = d:item(api.nvim_win_get_cursor(v.center)[1])
     if not c then return end
     if M._view and M._view.list and M._view.list.buf == buf then
       M._view.list.cursor = api.nvim_win_get_cursor(v.center)
@@ -423,7 +416,7 @@ end
 function M.file_history(cwd, path)
   local out = fn.systemlist { 'git', '-C', cwd, 'log', '-n', '500',
     '--format=' .. LOG_FMT, '--date=short', '--', path }
-  commit_list(cwd, 'HISTORY  ' .. path, parse_log(out), function(c)
+  commit_list(cwd, 'History', path, parse_log(out), function(c)
     M.file_diff(cwd, path, { left = c.hash .. '^', right = c.hash, from_list = true })
   end)
 end
@@ -434,7 +427,7 @@ end
 function M.repo_log(cwd)
   local out = fn.systemlist { 'git', '-C', cwd, 'log', '-n', '500',
     '--format=' .. LOG_FMT, '--date=short' }
-  commit_list(cwd, 'LOG  ' .. fn.fnamemodify(cwd, ':t'), parse_log(out), function(c)
+  commit_list(cwd, 'Log', fn.fnamemodify(cwd, ':t'), parse_log(out), function(c)
     local diff = fn.systemlist { 'git', '-C', cwd, 'show', '--stat', '-p', c.hash }
     busy = true
     local v = begin_view()
@@ -442,7 +435,8 @@ function M.repo_log(cwd)
     local buf = scratch(diff, 'commit ' .. c.hash, 'git')
     api.nvim_win_set_buf(v.center, buf)
     api.nvim_set_current_win(v.center)
-    set_winbar(v.center, '  commit ' .. c.hash .. '  ' .. c.subject .. '   q back')
+    local ui = require('workspace.ui')
+    set_winbar(v.center, ui.winbar(c.hash .. '  ' .. c.subject, nil, { { 'q', 'back' } }), true)
     busy = false
   end)
 end

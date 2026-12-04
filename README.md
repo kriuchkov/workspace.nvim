@@ -48,7 +48,7 @@
 
 Optional **Claude Code helpers** (commit messages, review, PR text, generate, fix) call the official `claude` CLI, and only when you ask.
 
-![workspace demo](docs/demo.gif)
+<img src="docs/demo.svg" width="100%" alt="workspace.nvim in the terminal: the file tree with every repo root, the repos overview, the finder, gopls hover across repos, source control, a diff, tasks, markdown preview, the keymap popup and the light theme" />
 
 ## Highlights
 
@@ -99,7 +99,7 @@ NVIM_APPNAME=workspace nvim
 ### Try a demo
 
 ```bash
-scripts/demo.sh          # the multi-repo "orbit" workspace from the GIF
+scripts/demo.sh          # the multi-repo "orbit" workspace from the demo above
 scripts/demo.sh go       # or: rust — a single repo with tasks and tests
 ```
 
@@ -118,7 +118,7 @@ Inside Neovim: `:checkhealth workspace` (or `:WorkspaceHealth`).
 **Workspaces**
 - Named workspaces: layout, open files, buffer groups and the active repo, restored on a bare `nvim`
 - Multi-repo manifest with an active repo; Git, tree, search, tasks and terminals follow it
-- Home screen with every workspace, its branch and recent files; repos overview with branches and dirty state
+- Home screen with every workspace, its branch and recent files; repos overview with each repo's branch, changes, last commit and language
 - Project templates: Go service, TypeScript / Node, Python, Rust, Neovim plugin (Lua)
 
 **Editor & UI**
@@ -129,6 +129,7 @@ Inside Neovim: `:checkhealth workspace` (or `:WorkspaceHealth`).
 - Fuzzy finder (files, grep, buffers, recent, help, symbols) with preview; it also backs `vim.ui.select`
 - Markdown preview in the buffer: aligned tables, callouts, task lists, `<details>` folds, TOC panel, link navigation, focus mode
 - Native which-key popup, a live keymap cheatsheet and a command palette
+- One look for every panel and float: the title and a count in the top border, `key action` hints in the bottom one, `NAME · count` sections, a ▌ on the selected row, and the panel's name in the statusline
 - Winbar breadcrumbs, LSP outline, notification toasts with history, quick marks, zen mode, a directory dashboard instead of netrw
 
 **Git**
@@ -344,6 +345,7 @@ lua/workspace/
 ├── options.lua / keymaps.lua / health.lua
 ├── shell.lua                # region layout: the single center content window
 ├── theme/                   # dark + light palettes, terminal-driven switch
+├── ui.lua                   # the panel kit: frames, key hints, sections, selection bar
 ├── plugins/
 │   ├── lazy.lua             # load-on-first-use helpers (keys, commands, require)
 │   ├── ui.lua               # theme, which-key, icons

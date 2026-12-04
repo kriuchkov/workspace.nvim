@@ -715,47 +715,43 @@ local function root_up()
   render()
 end
 
-local HELP_LINES = {
-  '  Filetree keybindings',
-  '  ─────────────────────────────────',
-  '  <CR> / l   open file / expand dir',
-  '  o          open (keep tree focus)',
-  '  h          collapse / go to parent',
-  '  n          new file (end / for folder)',
-  '  N          new folder',
-  '  r          rename',
-  '  m          move',
-  '  d          delete',
-  '  y          yank path to clipboard',
-  '  C          set dir as root',
-  '  -          go up to parent root',
-  '  i          repo info (workspace)',
-  '  s          git stage / unstage',
-  '  gd         git diff',
-  '  c          changed-only view (toggle)',
-  '  f          find files in this repo',
-  '  H          toggle hidden files',
-  '  R          refresh git status',
-  '  q / <Esc>  close tree',
-  '  ?          this help',
+local HELP = {
+  { '<CR> / l', 'open file / expand dir' },
+  { 'o',        'open (keep tree focus)' },
+  { 'h',        'collapse / go to parent' },
+  { 'n',        'new file (end / for folder)' },
+  { 'N',        'new folder' },
+  { 'r',        'rename' },
+  { 'm',        'move' },
+  { 'd',        'delete' },
+  { 'y',        'yank path to clipboard' },
+  { 'C',        'set dir as root' },
+  { '-',        'go up to parent root' },
+  { 'i',        'repo info (workspace)' },
+  { 's',        'git stage / unstage' },
+  { 'gd',       'git diff' },
+  { 'c',        'changed-only view (toggle)' },
+  { 'f',        'find files in this repo' },
+  { 'H',        'toggle hidden files' },
+  { 'R',        'refresh git status' },
+  { 'q / <Esc>', 'close tree' },
+  { '?',        'this help' },
 }
 
 local function show_help()
+  local ui  = require('workspace.ui')
+  local doc = ui.doc()
+  doc:blank()
+  for _, h in ipairs(HELP) do
+    doc:line({ { '  ' }, { ui.pad(ui.key(h[1]), 10), 'CSUiMuted' }, { h[2] } })
+  end
+  doc:blank()
   local buf = api.nvim_create_buf(false, true)
-  api.nvim_buf_set_lines(buf, 0, -1, false, HELP_LINES)
-  vim.bo[buf].modifiable = false
-  local width  = 38
-  local height = #HELP_LINES
-  local win = api.nvim_open_win(buf, true, {
-    relative  = 'editor',
-    width     = width,
-    height    = height,
-    row       = math.floor((vim.o.lines   - height) / 2),
-    col       = math.floor((vim.o.columns - width)  / 2),
-    style     = 'minimal',
-    border    = 'rounded',
-    title     = ' Help ',
-    title_pos = 'center',
+  vim.bo[buf].bufhidden = 'wipe'
+  doc:paint(buf, api.nvim_create_namespace('cs_filetree_help'))
+  local win = require('workspace.ui').float(buf, {
+    title = 'File tree keys', width = 42, height = #doc.lines,
+    hints = { { 'q', 'close' } },
   })
   local close = function() api.nvim_win_close(win, true) end
   for _, key in ipairs({ 'q', '<Esc>', '?' }) do

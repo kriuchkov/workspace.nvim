@@ -277,17 +277,12 @@ function M.preview_float(lines, title, on_apply, opts)
   vim.bo[buf].bufhidden  = 'wipe'
   if opts.ft then vim.bo[buf].filetype = opts.ft end
 
-  local width  = math.min(math.floor(vim.o.columns * 0.72), 110)
-  local height = math.max(1, math.min(#display, math.floor(vim.o.lines * 0.6)))
-  local win    = vim.api.nvim_open_win(buf, true, {
-    relative = 'editor', style = 'minimal', border = 'rounded',
-    width = width, height = height,
-    col = math.floor((vim.o.columns - width) / 2),
-    row = math.floor((vim.o.lines  - height) / 2),
-    title = title, title_pos = 'center',
-    footer = ' y apply · n/q cancel ', footer_pos = 'center',
+  local win = require('workspace.ui').float(buf, {
+    title = vim.trim(title or 'Claude'),
+    width = math.min(math.floor(vim.o.columns * 0.72), 110),
+    height = math.max(1, math.min(#display, math.floor(vim.o.lines * 0.6))),
+    hints = { { 'y', 'apply' }, { 'n/q', 'cancel' } },
   })
-  vim.wo[win].wrap = false
 
   local applied = false
   vim.api.nvim_create_autocmd('WinClosed', {
@@ -332,16 +327,12 @@ function M.read_float(lines, title, ft, opts)
   vim.bo[buf].bufhidden  = 'wipe'
   if ft then vim.bo[buf].filetype = ft end
 
-  local width  = opts.width  or math.min(math.floor(vim.o.columns * 0.72), 110)
-  local height = opts.height or math.min(#lines + 2, math.floor(vim.o.lines * 0.6))
-  local win    = vim.api.nvim_open_win(buf, true, {
-    relative = 'editor', style = 'minimal', border = 'rounded',
-    width = width, height = height,
-    col = math.floor((vim.o.columns - width) / 2),
-    row = math.floor((vim.o.lines  - height) / 2),
-    title = title, title_pos = 'center',
+  local win = require('workspace.ui').float(buf, {
+    title = vim.trim(title or 'Claude'), wrap = true,
+    width = opts.width or math.min(math.floor(vim.o.columns * 0.72), 110),
+    height = opts.height or math.min(#lines + 2, math.floor(vim.o.lines * 0.6)),
+    hints = { { 'q', 'close' } },
   })
-  vim.wo[win].wrap = true
   vim.wo[win].linebreak = true   -- wrap at word boundaries, not mid-word
   vim.wo[win].breakindent = true
 
@@ -371,25 +362,17 @@ function M.stream_float(prompt, title, opts)
   vim.bo[buf].filetype  = 'markdown'
   vim.bo[buf].bufhidden = 'wipe'
 
-  local width  = math.min(math.floor(vim.o.columns * 0.72), 110)
-  local height = math.max(1, math.floor(vim.o.lines * 0.6))
-  local win = vim.api.nvim_open_win(buf, true, {
-    relative = 'editor', style = 'minimal', border = 'rounded',
-    width = width, height = height,
-    col = math.floor((vim.o.columns - width) / 2),
-    row = math.floor((vim.o.lines  - height) / 2),
-    title = title or ' Claude ', title_pos = 'center',
-    footer = ' q close (stops the run) ', footer_pos = 'center',
+  local ui  = require('workspace.ui')
+  local win = ui.float(buf, {
+    title = vim.trim(title or 'Claude'), wrap = true,
+    width = math.min(math.floor(vim.o.columns * 0.72), 110),
+    height = math.max(1, math.floor(vim.o.lines * 0.6)),
+    hints = { { 'q', 'close (stops the run)' } },
   })
-  vim.wo[win].wrap = true
   vim.wo[win].linebreak = true
   vim.wo[win].breakindent = true
 
-  local function set_footer(text)
-    if vim.api.nvim_win_is_valid(win) then
-      pcall(vim.api.nvim_win_set_config, win, { footer = text, footer_pos = 'center' })
-    end
-  end
+  local function set_footer(status) ui.set_hints(win, { { 'q', 'close' } }, status) end
 
   local acc, dirty = '', false
   local function repaint()
@@ -418,21 +401,21 @@ function M.stream_float(prompt, title, opts)
       stop_timer()
       if acc == '' then acc = res.text or '' end       -- fallback if no partials
       repaint()
-      set_footer(' ' .. M.done_line(res) .. ' · q close ')
+      set_footer(M.done_line(res))
       if opts.on_done then opts.on_done(res, acc) end
     end,
     on_error = function(msg)
       stop_timer()
       acc = acc .. '\n\n[error] ' .. msg
       repaint()
-      set_footer(' q close ')
+      set_footer('error')
     end,
     -- Cancelled from outside (<leader>cx) while the float is still open.
     on_cancel = function()
       stop_timer()
       acc = acc .. '\n\n[cancelled]'
       repaint()
-      set_footer(' cancelled · q close ')
+      set_footer('cancelled')
     end,
   }
 

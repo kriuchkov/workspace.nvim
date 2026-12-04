@@ -19,15 +19,42 @@ local function hl(t, group, text)
   t[#t+1] = '%#' .. group .. '#' .. text
 end
 
+-- Panels and dashboards show their name, not "[No Name]  cs_gitui  7%  1:1".
+-- A panel can name itself (and add a detail) through workspace.ui.panel().
+local PANELS = {
+  cs_filetree = 'Files', cs_gitui = 'Source control', cs_gitchanges = 'Changes',
+  cs_home = 'Home', cs_dirdash = 'Directory', cs_diagpanel = 'Diagnostics',
+  cs_todolist = 'TODOs', cs_outline = 'Outline', cs_mdtoc = 'Contents',
+  cs_notify = 'Notifications', cs_gitlog = 'History', cs_activitybar = 'Activity bar',
+}
+
+local function esc(s) return (tostring(s):gsub('%%', '%%%%')) end
+
+local function workspace_name(t)
+  local ok_ws, ws = pcall(require, 'workspace.workspace')
+  if ok_ws and ws._current then
+    hl(t, 'CSWorkspace', '⬡ ' .. esc(ws._current) .. '  ')
+  end
+end
+
+local function panel_line(mode_info, name, detail)
+  local t = {}
+  hl(t, mode_info[2], ' ' .. mode_info[1] .. ' ')
+  hl(t, 'CSFile', '  ' .. esc(name))
+  if detail and detail ~= '' then hl(t, 'CSInfo', '  ' .. esc(detail)) end
+  hl(t, 'StatusLine', '%=')
+  workspace_name(t)
+  return table.concat(t)
+end
+
 function M.render()
-  -- Skip for special buffers (keep them minimal)
   local bt = vim.bo.buftype
   local ft = vim.bo.filetype
-  if ft == 'cs_filetree' then
-    return '%#StatusLine# Files%=%#StatusLine# '
-  end
-
   local mode_info = MODES[vim.api.nvim_get_mode().mode] or MODES['n']
+
+  local panel = vim.b.cs_panel or PANELS[ft]
+  if panel then return panel_line(mode_info, panel, vim.b.cs_panel_detail) end
+
   local t = {}
 
   -- ── Left ──────────────────────────────────────────────────
@@ -83,11 +110,7 @@ function M.render()
   -- ── Right ─────────────────────────────────────────────────
   t[#t+1] = '%='
 
-  -- Workspace name
-  local ok_ws, ws = pcall(require, 'workspace.workspace')
-  if ok_ws and ws._current then
-    hl(t, 'CSWorkspace', '⬡ ' .. ws._current .. '  ')
-  end
+  workspace_name(t)
 
   -- Claude activity: spinner-count while jobs run. (No idle $-cost readout — it
   -- lingers after a command finishes and isn't useful there.)

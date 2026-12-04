@@ -60,17 +60,22 @@ end
 
 local _term_buf = nil  -- reuse the task terminal window
 
-local function set_winbar(win, text, hl)
+-- The banner: `▶ repo · task  · running…`, then passed / failed by exit code.
+local function set_winbar(win, name, state, hl)
   if win and api.nvim_win_is_valid(win) then
     -- Escape % so a task name like "100% coverage" isn't read as a statusline item.
-    vim.wo[win].winbar = '%#' .. hl .. '# ' .. text:gsub('%%', '%%%%') .. ' '
+    local esc = function(t) return (t:gsub('%%', '%%%%')) end
+    vim.wo[win].winbar = '%#CSUiBarTitle# ▶ ' .. esc(name) .. '%#CSUiBarCount#  · '
+      .. '%#' .. hl .. '#' .. esc(state) .. ' '
   end
 end
 
 -- Show how the task ran: a winbar banner (running → passed/failed by exit code)
 -- and green/red matches on the usual test/build keywords, plus a notification.
 local function decorate(buf, win, name)
-  set_winbar(win, '▶ ' .. name .. ' · running…', 'DiagnosticWarn')
+  vim.b[buf].cs_label = name
+  require('workspace.ui').panel(buf, 'Task', name)
+  set_winbar(win, name, 'running…', 'CSUiWarn')
   api.nvim_win_call(win, function()
     fn.clearmatches()
     fn.matchadd('DiagnosticOk',    [[\c\<\(ok\|pass\|passed\)\>\|✓]])
@@ -84,9 +89,8 @@ local function decorate(buf, win, name)
       if not (api.nvim_win_is_valid(win) and api.nvim_win_get_buf(win) == buf) then return end
       local code = vim.v.event.status or 0
       local ok   = code == 0
-      set_winbar(win,
-        (ok and '✓ ' .. name .. ' · passed') or ('✗ ' .. name .. ' · failed (exit ' .. code .. ')'),
-        ok and 'DiagnosticOk' or 'DiagnosticError')
+      set_winbar(win, name, ok and '✓ passed' or ('✗ failed · exit ' .. code),
+        ok and 'CSUiOk' or 'CSUiErr')
       vim.notify(('Task %s: %s'):format(name, ok and 'passed ✓' or ('failed ✗ (exit ' .. code .. ')')),
         ok and vim.log.levels.INFO or vim.log.levels.ERROR)
     end,

@@ -482,6 +482,8 @@ local function listed_bufs()
   for _, e in ipairs(bufs) do
     if buf_labels[e.bufnr] then
       e.name = buf_labels[e.bufnr]
+    elseif vim.b[e.bufnr].cs_label then   -- a name the buffer's owner gave it (task terminals)
+      e.name = vim.b[e.bufnr].cs_label
     elseif e.path == '' then
       e.name = '[No Name]'
     elseif e.terminal then

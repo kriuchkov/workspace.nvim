@@ -12,6 +12,8 @@ end
 -- Own theme: dark (VS Code Dark Modern) + light, following the terminal's
 -- background. See lua/workspace/theme/. Toggle with <leader>ub.
 require('workspace.theme').setup()
+-- The shared panel/float look (frames, hints, sections); see lua/workspace/ui.lua.
+require('workspace.ui').setup()
 map('n', '<leader>ub', '<cmd>CSThemeToggle<cr>',
   { silent = true, desc = 'Toggle dark/light background' })
 

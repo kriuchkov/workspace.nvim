@@ -59,56 +59,48 @@ function M.get_state()  return store end
 function M.set_state(s) store = s or {} end
 
 function M.show()
+  local ui    = require('workspace.ui')
   local marks = get_marks()
-  local lines, hls = {}, {}
-  local function add(line, hl)
-    table.insert(lines, line)
-    if hl then table.insert(hls, { #lines - 1, 0, -1, hl }) end
-  end
-
-  add('')
-  add('  Marks  [' .. ws_key() .. ']', 'CSTreeDir')
-  add('  ' .. string.rep('─', 44))
-  add('')
-
+  local d     = ui.doc()
+  d:blank()
+  local n = 0
   for slot = 1, 5 do
     local m = marks[slot]
     if m then
+      n = n + 1
       local rel = fn.fnamemodify(m.path, ':~:.')
-      add('  ' .. slot .. '  ' .. rel .. '  :' .. m.line, 'CSFile')
+      d:line({ { '  ' }, { tostring(slot), 'CSUiAccent' }, { '  ' },
+               { fn.fnamemodify(rel, ':t'), 'CSUiStrong' }, { ':' .. m.line, 'CSUiMuted' },
+               { '  ' .. ui.truncate(fn.fnamemodify(rel, ':h'), 30), 'CSUiFaint' } }, slot)
     else
-      add('  ' .. slot .. '  (empty)', 'Comment')
+      d:line({ { '  ' }, { tostring(slot), 'CSUiFaint' }, { '  empty', 'CSUiFaint' } }, slot)
     end
   end
-
-  add('')
-  add('  1-5 jump  ·  s1-5 set  ·  x1-5 clear  ·  q close', 'CSInfo')
+  d:blank()
 
   local buf = api.nvim_create_buf(false, true)
   vim.bo[buf].buftype    = 'nofile'
   vim.bo[buf].bufhidden  = 'wipe'
-  vim.bo[buf].modifiable = true
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].modifiable = false
-  for _, h in ipairs(hls) do
-    api.nvim_buf_add_highlight(buf, ns, h[4], h[1], h[2], h[3])
-  end
+  d:paint(buf, ns)
 
-  local W = 52
-  local H = #lines
-  local win = api.nvim_open_win(buf, true, {
-    relative = 'editor', style = 'minimal', border = 'rounded',
-    title = ' Marks ', title_pos = 'center',
-    width = W, height = H,
-    row = math.floor((vim.o.lines   - H) / 2),
-    col = math.floor((vim.o.columns - W) / 2),
+  local win = ui.float(buf, {
+    title = 'Marks', count = ws_key(), icon = ui.icon.bookmark,
+    width = 58, height = #d.lines,
+    hints = { { '1-5', 'jump' }, { 's1-5', 'set' }, { 'x1-5', 'clear' }, { 'q', 'close' } },
   })
   vim.wo[win].number = false
+  ui.panel(buf, 'Marks', n .. '/5')
+  ui.selection(win, buf, function(r) return d:item(r) ~= nil end)
+  ui.focus(win, d:first_item())
 
   local o = { buffer = buf, nowait = true, silent = true }
   local close = function() pcall(api.nvim_win_close, win, true) end
   vim.keymap.set('n', 'q',     close, o)
   vim.keymap.set('n', '<Esc>', close, o)
+  vim.keymap.set('n', '<CR>', function()
+    local slot = d:item(api.nvim_win_get_cursor(win)[1])
+    if slot and marks[slot] then close(); M.jump(slot) end
+  end, o)
 
   for slot = 1, 5 do
     local s = slot

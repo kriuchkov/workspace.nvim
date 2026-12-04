@@ -18,6 +18,9 @@ lazy.nvim dependency.
   hot paths (render, autocmds) must use it, never a synchronous `git` call
 - `lua/workspace/repos.lua` / `workspace.lua` — multi-repo manifest + workspace save/load
 - `lua/workspace/shell.lua` — the single center content window (region layout)
+- `lua/workspace/ui.lua` — the panel kit: every custom float/panel is built with it
+  (`ui.float` frame with title · count and footer hints, `ui.doc` lines with
+  `NAME · count` sections, `ui.selection` bar, `ui.panel` statusline name)
 - `lua/workspace/claude/` — optional, **headless** AI helpers (no interactive sessions)
 - `lua/custom/` — machine-local overrides (gitignored)
 

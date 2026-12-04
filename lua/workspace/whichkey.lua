@@ -154,7 +154,10 @@ local function render(prefix, entries)
     lines[r] = table.concat(parts)
   end
 
-  local title = ' ' .. fn.keytrans(prefix) .. ' '
+  -- `space g`, the way the keys are pressed (keytrans gives <Space>g).
+  local typed = vim.trim((fn.keytrans(prefix):gsub('<Space>', 'space ')))
+  local title = { { ' ', 'CSWkBorder' }, { typed, 'CSWkTitle' },
+                  { ' · ' .. #keys .. ' ', 'CSWkCount' } }
 
   if not (pop.buf and api.nvim_buf_is_valid(pop.buf)) then
     pop.buf = api.nvim_create_buf(false, true)
@@ -255,7 +258,9 @@ local function setup_highlights()
   local c  = theme.colors()
   local hi = api.nvim_set_hl
   hi(0, 'CSWkNormal', { fg = c.fg,     bg = c.bg_dark })
-  hi(0, 'CSWkBorder', { fg = c.fg_dim, bg = c.bg_dark })
+  hi(0, 'CSWkBorder', { fg = c.fg_faint, bg = c.bg_dark })
+  hi(0, 'CSWkTitle',  { fg = c.fg,     bg = c.bg_dark, bold = true })
+  hi(0, 'CSWkCount',  { fg = c.fg_dim, bg = c.bg_dark })
   hi(0, 'CSWkKey',    { fg = c.cyan,   bg = c.bg_dark, bold = true })
   hi(0, 'CSWkGroup',  { fg = c.blue,   bg = c.bg_dark, bold = true })
 end

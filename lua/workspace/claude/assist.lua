@@ -128,18 +128,13 @@ local function composer_float(diff_lines, title, cb)
   vim.bo[buf].modifiable = false
   vim.bo[buf].bufhidden  = 'wipe'
 
-  local width  = math.min(math.floor(vim.o.columns * 0.80), 120)
-  local height = math.max(1, math.min(#display, math.floor(vim.o.lines * 0.7)))
-  local win    = vim.api.nvim_open_win(buf, true, {
-    relative = 'editor', style = 'minimal', border = 'rounded',
-    width = width, height = height,
-    col = math.floor((vim.o.columns - width) / 2),
-    row = math.floor((vim.o.lines  - height) / 2),
-    title = title, title_pos = 'center',
-    -- In the border so a long diff can't scroll the keys out of view.
-    footer = ' y apply · n skip · q cancel all ', footer_pos = 'center',
+  -- The keys are in the border so a long diff can't scroll them out of view.
+  local win = require('workspace.ui').float(buf, {
+    title = vim.trim(title or 'Claude'),
+    width = math.min(math.floor(vim.o.columns * 0.80), 120),
+    height = math.max(1, math.min(#display, math.floor(vim.o.lines * 0.7))),
+    hints = { { 'y', 'apply' }, { 'n', 'skip' }, { 'q', 'cancel all' } },
   })
-  vim.wo[win].wrap = false
 
   -- Highlight diff lines
   local hl = vim.api.nvim_buf_add_highlight
