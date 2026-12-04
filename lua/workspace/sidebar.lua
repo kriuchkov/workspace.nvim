@@ -335,7 +335,8 @@ local function repin_widths()
   end
   if not has_absorber then return end
   for _, win in ipairs(wins) do
-    if api.nvim_win_is_valid(win) then
+    -- Floats size themselves: a panel opened as a float is not a sidebar column.
+    if api.nvim_win_is_valid(win) and api.nvim_win_get_config(win).relative == '' then
       local target = FIXED_WIDTH[vim.bo[api.nvim_win_get_buf(win)].filetype]
       if target and api.nvim_win_get_width(win) ~= target then
         pcall(api.nvim_win_set_width, win, target)

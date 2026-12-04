@@ -1,0 +1,2725 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1252" height="770" viewBox="-24 -24 1252 770" role="img">
+<title>workspace.nvim: a multi-repo workspace in Neovim — file tree, repos, finder, LSP, source control</title>
+<style>text{font-family:'JetBrains Mono',ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace;font-size:14px;white-space:pre}.ti{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;fill:#858585;font-size:13px;font-weight:600}.pr{fill:#89d185}.cm{fill:#d4d4d4}.cur{fill:#d4d4d4}.cap{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14.5px;fill:#d4d4d4}.key{fill:#2d2d2d;stroke:#3c3c3c}.kt{fill:#fff;font-size:13px;font-weight:700}.sc{visibility:hidden;animation-duration:37.6s;animation-timing-function:step-end;animation-iteration-count:infinite}.poster{visibility:visible}.pg{fill:url(#pg);transform:scaleX(0);transform-box:fill-box;transform-origin:0 50%;animation-duration:37.6s;animation-timing-function:linear;animation-iteration-count:infinite}.cur{animation:blink 1s step-end infinite}@keyframes blink{50%{opacity:0}}.t0{fill:#1a1b26}.t1{fill:#dcdcaa}.t2{fill:#1a1b26;font-weight:700}.t3{fill:#0a7aca}.t4{fill:#d4d4d4;font-weight:700}.t5{fill:#858585}.t6{fill:#4ec9b0}.t7{fill:#d4d4d4}.t8{fill:#cca700}.t9{fill:#4ec9b0;font-weight:700}.t10{fill:#6a9955}.t11{fill:#6a9955;font-style:italic}.t12{fill:#5a5a5a}.t13{fill:#569cd6}.t14{fill:#569cd6;font-weight:700}.t15{fill:#c586c0}.t16{fill:#ce9178}.t17{fill:#cca700;font-weight:700}.t18{fill:#e2c08d}.t19{fill:#9cdcfe}.t20{fill:#3c3c3c}.t21{fill:#1f1f1f;font-weight:700;font-style:italic}.t22{fill:#3794ff;font-weight:700;font-style:italic}.t23{fill:#3794ff;font-style:italic}.t24{fill:#1f1f1f;font-weight:700}.t25{fill:#2a2d2e;font-style:italic}.t26{fill:#858585;font-weight:700}.t27{fill:#264f78}.t28{fill:#f28b82}.t29{fill:#89d185}.t30{fill:#f14c4c}.t31{fill:#ffffff}.t32{fill:#2a2d2e}.t33{fill:#fbbc04}.t34{fill:#b3f6c0}.t35{fill:#858585;font-style:italic}.t36{fill:#858585;font-weight:700;font-style:italic}.t37{fill:#2a2d2e;font-weight:700}.t38{fill:#795e26}.t39{fill:#6e7781}.t40{fill:#3b3b3b}.t41{fill:#b0b0b0}.t42{fill:#0060c0}.t43{fill:#3b3b3b;font-weight:700}.t44{fill:#267f99}.t45{fill:#bf8803}.t46{fill:#267f99;font-weight:700}.t47{fill:#008000}.t48{fill:#0451a5}.t49{fill:#0451a5;font-weight:700}.t50{fill:#008000;font-style:italic}.t51{fill:#af00db}.t52{fill:#bf8803;font-weight:700}.t53{fill:#6e7781;font-style:italic}.t54{fill:#6e7781;font-weight:700;font-style:italic}.t55{fill:#895503}.t56{fill:#d0d0d0}.t57{fill:#ffffff;font-weight:700}.t58{fill:#e8e8e8;font-weight:700}.f0{fill:#1f1f1f}.f1{fill:#181818}.f2{fill:#2a2d2e}.f3{fill:#3794ff}.f4{fill:#569cd6}.f5{fill:#f28b82}.f6{fill:#3c3c3c}.f7{fill:#4ec9b0}.f8{fill:#5a5a5a}.f9{fill:#858585}.f10{fill:#89d185}.f11{fill:#e2c08d}.f12{fill:#6a9955}.f13{fill:#252526}.f14{fill:#0a7aca}.f15{fill:#264f78}.f16{fill:#d4d4d4}.f17{fill:#2d2d2d}.f18{fill:#dcdcaa}.f19{fill:#fbbc04}.f20{fill:#487e02}.f21{fill:#f14c4c}.f22{fill:#c586c0}.f23{fill:#ffffff}.f24{fill:#0451a5}.f25{fill:#e8e8e8}.f26{fill:#f0f0f0}.f27{fill:#f3f3f3}.f28{fill:#267f99}.f29{fill:#6e7781}.f30{fill:#d0d0d0}.s0{fill:none;stroke:#5a5a5a}@keyframes p0{0%,6.383%{transform:scaleX(0)}15.957%,100%{transform:scaleX(1)}}.p0{animation-name:p0}@keyframes p1{0%,15.957%{transform:scaleX(0)}23.936%,100%{transform:scaleX(1)}}.p1{animation-name:p1}@keyframes p2{0%,23.936%{transform:scaleX(0)}31.915%,100%{transform:scaleX(1)}}.p2{animation-name:p2}@keyframes p3{0%,31.915%{transform:scaleX(0)}40.426%,100%{transform:scaleX(1)}}.p3{animation-name:p3}@keyframes p4{0%,40.426%{transform:scaleX(0)}48.936%,100%{transform:scaleX(1)}}.p4{animation-name:p4}@keyframes p5{0%,48.936%{transform:scaleX(0)}58.511%,100%{transform:scaleX(1)}}.p5{animation-name:p5}@keyframes p6{0%,58.511%{transform:scaleX(0)}67.021%,100%{transform:scaleX(1)}}.p6{animation-name:p6}@keyframes p7{0%,67.021%{transform:scaleX(0)}75.532%,100%{transform:scaleX(1)}}.p7{animation-name:p7}@keyframes p8{0%,75.532%{transform:scaleX(0)}84.574%,100%{transform:scaleX(1)}}.p8{animation-name:p8}@keyframes p9{0%,84.574%{transform:scaleX(0)}92.553%,100%{transform:scaleX(1)}}.p9{animation-name:p9}@keyframes p10{0%,92.553%{transform:scaleX(0)}100.000%,100%{transform:scaleX(1)}}.p10{animation-name:p10}@keyframes intro{0%{visibility:visible}6.383%,100%{visibility:hidden}}.intro{animation-name:intro}@keyframes ty{0%,1.330%{transform:translateX(0);animation-timing-function:steps(15,end)}4.122%,100%{transform:translateX(126px)}}.ty{animation:ty 37.6s linear infinite}@keyframes k0{0%{visibility:hidden}6.383%{visibility:visible}15.957%,100%{visibility:hidden}}.k0{animation-name:k0}@keyframes k1{0%{visibility:hidden}15.957%{visibility:visible}23.936%,100%{visibility:hidden}}.k1{animation-name:k1}@keyframes k2{0%{visibility:hidden}23.936%{visibility:visible}31.915%,100%{visibility:hidden}}.k2{animation-name:k2}@keyframes k3{0%{visibility:hidden}31.915%{visibility:visible}40.426%,100%{visibility:hidden}}.k3{animation-name:k3}@keyframes k4{0%{visibility:hidden}40.426%{visibility:visible}48.936%,100%{visibility:hidden}}.k4{animation-name:k4}@keyframes k5{0%{visibility:hidden}48.936%{visibility:visible}58.511%,100%{visibility:hidden}}.k5{animation-name:k5}@keyframes k6{0%{visibility:hidden}58.511%{visibility:visible}67.021%,100%{visibility:hidden}}.k6{animation-name:k6}@keyframes k7{0%{visibility:hidden}67.021%{visibility:visible}75.532%,100%{visibility:hidden}}.k7{animation-name:k7}@keyframes k8{0%{visibility:hidden}75.532%{visibility:visible}84.574%,100%{visibility:hidden}}.k8{animation-name:k8}@keyframes k9{0%{visibility:hidden}84.574%{visibility:visible}92.553%,100%{visibility:hidden}}.k9{animation-name:k9}@keyframes k10{0%{visibility:hidden}92.553%{visibility:visible}100.000%,100%{visibility:hidden}}.k10{animation-name:k10}@media (prefers-reduced-motion:reduce){.sc,.pg,.ty,.cur{animation:none}}</style>
+<defs>
+<linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a8f5c"/><stop offset="1" stop-color="#1450c8"/></linearGradient>
+<filter id="sh" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".35"/></filter>
+<linearGradient id="pg" gradientUnits="userSpaceOnUse" x1="854" y1="0" x2="1190" y2="0"><stop offset="0" stop-color="#0a8f5c"/><stop offset="1" stop-color="#1450c8"/></linearGradient>
+<path id="i0" d="M4.2,-0.7L-0.1,-9.2L8.5,-9.2L4.2,-0.7Z"/>
+<path id="i1" d="M1,-6L1,-6L1.1,-6.2L1.1,-6.2L3.4,-6.2L3.4,-6.2L3.3,-6L3.2,-6L1,-6ZM0,-5.4L0,-5.4L0.1,-5.6L0.2,-5.6L3.1,-5.6L3.1,-5.6L3,-5.4L3,-5.4L0,-5.4ZM1.5,-4.8L1.5,-4.9L1.6,-5L1.7,-5.1L2.9,-5.1L3,-5L3,-4.9L2.9,-4.8L1.5,-4.8ZM8,-6.1L7,-5.8L7,-5.8Q6.9,-5.8 6.9,-5.8Q6.9,-5.8 6.8,-5.9Q6.7,-6.1 6.5,-6.1Q6,-6.4 5.4,-6Q4.7,-5.6 4.8,-4.8Q4.8,-4.5 5,-4.2Q5.2,-3.9 5.6,-3.8Q6.2,-3.8 6.7,-4.3L6.8,-4.5L5.6,-4.5Q5.4,-4.5 5.5,-4.7L5.8,-5.4Q5.9,-5.5 6,-5.5L8,-5.5Q8.1,-5.9 8.4,-6.3Q9.1,-7.2 10.2,-7.3Q11.2,-7.5 12,-7Q12.7,-6.5 12.9,-5.6Q13,-4.4 12.1,-3.5Q11.5,-2.9 10.6,-2.7L10.1,-2.6Q9.2,-2.7 8.6,-3.2Q8.1,-3.6 8,-4.1L7.7,-3.7Q7,-2.8 5.9,-2.7Q5,-2.5 4.3,-3.1Q3.5,-3.6 3.4,-4.5Q3.3,-5.5 4,-6.3Q4.6,-7.2 5.7,-7.4Q6.7,-7.6 7.4,-7.1Q7.9,-6.8 8.1,-6.2Q8.1,-6.1 8,-6.1ZM11.6,-5.2L11.6,-5.4Q11.5,-5.8 11.1,-6.1Q10.8,-6.3 10.3,-6.2Q9.4,-6 9.2,-5.1Q9.1,-4.8 9.3,-4.4Q9.5,-4.1 9.8,-3.9Q10.3,-3.7 10.8,-4Q11.6,-4.4 11.6,-5.2Z"/>
+<path id="i2" d="M2.2,-5.9L0,-2L0,-9.1Q0,-9.7 0.5,-10.2Q1,-10.7 1.6,-10.7L4.6,-10.7Q5.2,-10.7 5.7,-10.2L6.4,-9.5Q6.9,-9.1 7.5,-9.1L10.5,-9.1Q11.2,-9.1 11.6,-8.6Q12.1,-8.1 12.1,-7.5L12.1,-6.7L3.6,-6.7Q2.7,-6.7 2.2,-5.9ZM2.9,-5.4Q3.2,-5.8 3.6,-5.8L13.7,-5.8Q14.2,-5.8 14.4,-5.4Q14.7,-5 14.4,-4.6L11.6,0.2Q11.4,0.6 10.9,0.6L0.8,0.6Q0.3,0.6 0.1,0.2Q-0.1,-0.2 0.1,-0.6L2.9,-5.4Z"/>
+<path id="i3" d="M4.6,-9.7L1.1,-9.7Q0.7,-9.7 0.3,-9.4Q0,-9 0,-8.5L0,-1.5Q0,-1 0.3,-0.7Q0.7,-0.4 1.1,-0.4L10.5,-0.4Q11,-0.4 11.3,-0.7Q11.6,-1 11.6,-1.5L11.6,-7.4Q11.6,-7.9 11.3,-8.2Q11,-8.5 10.5,-8.5L5.8,-8.5L4.6,-9.7Z"/>
+<path id="i4" d="M4.2,-0.7Q3,-0.7 2,-1.3Q1,-1.8 0.4,-2.8Q-0.1,-3.8 -0.1,-5Q-0.1,-6.3 0.4,-7.3Q1,-8.2 2,-8.8Q3,-9.4 4.2,-9.4Q5.4,-9.4 6.4,-8.8Q7.4,-8.2 8,-7.3Q8.5,-6.3 8.5,-5Q8.5,-3.8 8,-2.8Q7.4,-1.8 6.4,-1.3Q5.4,-0.7 4.2,-0.7Z"/>
+<path id="i5" d="M6.3,-8.9Q5.8,-9 5.4,-8.7Q5.1,-8.4 5.1,-7.9L4.9,-6.2L6.5,-6.2L6.5,-5L4.8,-5L4.5,-2.1Q4.4,-1.1 3.7,-0.5Q3,0.1 2,0Q1.4,0 1,-0.3Q0.5,-0.6 0.2,-1L1.1,-1.9Q1.2,-1.6 1.5,-1.4Q1.7,-1.2 2.1,-1.1Q2.6,-1.1 3,-1.4Q3.3,-1.7 3.3,-2.2L3.6,-5L1.9,-5L1.9,-6.2L3.7,-6.2L3.9,-8Q4,-8.9 4.7,-9.6Q5.4,-10.2 6.4,-10.1Q7,-10.1 7.4,-9.8Q7.9,-9.5 8.2,-9L7.3,-8.2Q7.2,-8.5 6.9,-8.7Q6.7,-8.9 6.3,-8.9Z"/>
+<path id="i6" d="M10.5,-6.2Q10.5,-4.5 9.5,-3.2L12.7,0Q12.9,0.3 12.9,0.6Q12.9,1 12.7,1.2Q12.4,1.4 12.1,1.4Q11.8,1.4 11.5,1.2L8.3,-2Q7,-1 5.2,-1Q3.1,-1 1.5,-2.5Q0,-4.1 0,-6.3Q0,-8.4 1.5,-10Q3.1,-11.5 5.2,-11.5Q7.4,-11.5 9,-10Q10.5,-8.4 10.5,-6.2ZM8.9,-6.2Q8.9,-7.8 7.8,-8.8Q6.7,-9.9 5.2,-9.9Q3.8,-9.9 2.7,-8.8Q1.6,-7.8 1.6,-6.2Q1.6,-4.8 2.7,-3.7Q3.8,-2.6 5.2,-2.6Q6.7,-2.6 7.8,-3.7Q8.9,-4.8 8.9,-6.2Z"/>
+<path id="i7" d="M1.4,-9.5Q1.4,-9.2 1.6,-9Q1.8,-8.9 2,-8.9Q2.3,-8.9 2.5,-9Q2.6,-9.2 2.6,-9.5Q2.6,-9.7 2.5,-9.9Q2.3,-10.1 2,-10.1Q1.8,-10.1 1.6,-9.9Q1.4,-9.7 1.4,-9.5ZM4,-9.5Q4,-8.9 3.7,-8.4Q3.4,-7.9 2.8,-7.6L2.8,-5.4Q3.5,-5.9 4.4,-5.9L6.9,-5.9Q7.5,-5.9 8,-6.3Q8.5,-6.8 8.5,-7.5L8.5,-7.6Q7.9,-7.9 7.6,-8.4Q7.3,-8.9 7.3,-9.5Q7.3,-10.3 7.9,-10.9Q8.4,-11.5 9.3,-11.5Q10.1,-11.5 10.7,-10.9Q11.3,-10.3 11.3,-9.5Q11.3,-8.9 11,-8.4Q10.6,-7.9 10.1,-7.6L10.1,-7.5Q10.1,-6.1 9.1,-5.2Q8.2,-4.2 6.9,-4.2L4.4,-4.2Q3.8,-4.2 3.3,-3.8Q2.8,-3.3 2.8,-2.6L2.8,-2.5Q3.4,-2.2 3.7,-1.7Q4,-1.2 4,-0.6Q4,0.3 3.4,0.8Q2.9,1.4 2,1.4Q1.2,1.4 0.6,0.8Q0,0.3 0,-0.6Q0,-1.2 0.3,-1.7Q0.7,-2.2 1.2,-2.5L1.2,-2.6L1.2,-7.6Q0.7,-7.9 0.3,-8.4Q0,-8.9 0,-9.5Q0,-10.3 0.6,-10.9Q1.2,-11.5 2,-11.5Q2.9,-11.5 3.4,-10.9Q4,-10.3 4,-9.5ZM9.3,-10.1Q9,-10.1 8.8,-9.9Q8.7,-9.7 8.7,-9.5Q8.7,-9.2 8.8,-9Q9,-8.9 9.3,-8.9Q9.5,-8.9 9.7,-9Q9.9,-9.2 9.9,-9.5Q9.9,-9.7 9.7,-9.9Q9.5,-10.1 9.3,-10.1ZM2,0Q2.3,0 2.5,-0.2Q2.6,-0.3 2.6,-0.6Q2.6,-0.8 2.5,-1Q2.3,-1.2 2,-1.2Q1.8,-1.2 1.6,-1Q1.4,-0.8 1.4,-0.6Q1.4,-0.3 1.6,-0.2Q1.8,0 2,0Z"/>
+<path id="i8" d="M2.1,-2.9L2.1,-7.1L6.4,-5L2.1,-2.9Z"/>
+<path id="i9" d="M5.2,-9.5Q5.2,-10 5.6,-10.3Q6,-10.7 6.5,-10.7L8.1,-10.7Q8.6,-10.7 8.9,-10.3Q9.3,-10 9.3,-9.5L9.3,-7.9Q9.3,-7.4 8.9,-7Q8.6,-6.6 8.1,-6.7L7.9,-6.7L7.9,-5.6L11.7,-5.6Q12.3,-5.7 12.7,-5.2Q13.1,-4.8 13.1,-4.2L13.1,-3.4L13.3,-3.4Q13.8,-3.4 14.2,-3.1Q14.5,-2.7 14.5,-2.2L14.5,-0.6Q14.5,-0.1 14.2,0.3Q13.8,0.6 13.3,0.6L11.7,0.6Q11.2,0.6 10.9,0.3Q10.5,-0.1 10.5,-0.6L10.5,-2.2Q10.5,-2.7 10.9,-3.1Q11.2,-3.4 11.7,-3.4L11.9,-3.4L11.9,-4.2Q11.9,-4.4 11.7,-4.4L7.9,-4.4L7.9,-3.4L8.1,-3.4Q8.6,-3.4 8.9,-3.1Q9.3,-2.7 9.3,-2.2L9.3,-0.6Q9.3,-0.1 8.9,0.3Q8.6,0.6 8.1,0.6L6.5,0.6Q6,0.6 5.6,0.3Q5.2,-0.1 5.2,-0.6L5.2,-2.2Q5.2,-2.7 5.6,-3.1Q6,-3.4 6.5,-3.4L6.7,-3.4L6.7,-4.4L2.8,-4.4Q2.6,-4.4 2.6,-4.2L2.6,-3.4L2.8,-3.4Q3.3,-3.4 3.7,-3.1Q4,-2.7 4,-2.2L4,-0.6Q4,-0.1 3.7,0.3Q3.3,0.6 2.8,0.6L1.2,0.6Q0.7,0.6 0.4,0.3Q0,-0.1 0,-0.6L0,-2.2Q0,-2.7 0.4,-3.1Q0.7,-3.4 1.2,-3.4L1.4,-3.4L1.4,-4.2Q1.4,-4.8 1.8,-5.2Q2.2,-5.7 2.8,-5.6L6.7,-5.6L6.7,-6.7L6.5,-6.7Q6,-6.6 5.6,-7Q5.2,-7.4 5.2,-7.9L5.2,-9.5Z"/>
+<path id="i10" d="M5.9,-11.4Q6.5,-11.6 7,-11.4L11.9,-9.6Q12.3,-9.5 12.6,-9Q12.9,-8.6 12.9,-8.1L12.9,-2Q12.9,-1.5 12.6,-1Q12.3,-0.6 11.8,-0.4L7,1.3Q6.5,1.5 5.9,1.3L1.1,-0.4Q0.6,-0.6 0.3,-1Q0,-1.5 0,-2L0,-8.1Q0,-8.6 0.3,-9Q0.6,-9.5 1.1,-9.6L5.9,-11.4ZM6.5,-9.8L2.1,-8.3L6.5,-6.7L10.8,-8.3L6.5,-9.8ZM7.3,-0.5L11.3,-2L11.3,-6.7L7.3,-5.3L7.3,-0.5Z"/>
+<path id="i11" d="M6.5,-11.5Q7.5,-11.5 8.2,-10.8Q8.9,-10.1 8.9,-9.1L8.9,-9Q8.9,-8.7 8.7,-8.5Q8.5,-8.3 8.2,-8.3L4.8,-8.3Q4.5,-8.3 4.3,-8.5Q4,-8.7 4,-9L4,-9.1Q4,-10.1 4.7,-10.8Q5.5,-11.5 6.5,-11.5ZM1.1,-8.8Q1.3,-9.1 1.6,-9.1Q2,-9.1 2.2,-8.8L3.8,-7.2Q3.8,-7.2 3.9,-7.2Q4.4,-7.5 5.1,-7.5L7.9,-7.5Q8.5,-7.5 9.1,-7.2L9.1,-7.2L10.7,-8.8Q11,-9.1 11.3,-9.1Q11.6,-9.1 11.9,-8.8Q12.1,-8.6 12.1,-8.3Q12.1,-7.9 11.9,-7.7L10.3,-6.1Q10.2,-6.1 10.2,-6.1Q10.2,-6 10.2,-6Q10.4,-5.6 10.5,-5L12.1,-5Q12.4,-5 12.7,-4.8Q12.9,-4.6 12.9,-4.2Q12.9,-3.9 12.7,-3.7Q12.4,-3.4 12.1,-3.4L10.5,-3.4Q10.5,-2.5 10.1,-1.7Q10.2,-1.7 10.3,-1.6L11.9,0.1Q12.1,0.3 12.1,0.6Q12.1,1 11.9,1.2Q11.6,1.4 11.3,1.4Q11,1.4 10.7,1.2L9.1,-0.4Q8.1,0.5 6.9,0.6L6.9,-5.5Q6.9,-5.6 6.7,-5.7Q6.6,-5.9 6.5,-5.9Q6.3,-5.9 6.2,-5.7Q6.1,-5.6 6.1,-5.5L6.1,0.6Q4.8,0.5 3.8,-0.4L2.2,1.2Q1.9,1.4 1.6,1.4Q1.3,1.4 1,1.2Q0.8,1 0.8,0.6Q0.8,0.3 1,0L2.7,-1.6Q2.7,-1.6 2.8,-1.7Q2.4,-2.5 2.4,-3.4L0.8,-3.4Q0.5,-3.4 0.2,-3.7Q0,-3.9 0,-4.2Q0,-4.6 0.2,-4.8Q0.5,-5 0.8,-5L2.4,-5Q2.5,-5.6 2.7,-6Q2.7,-6 2.7,-6.1L1,-7.7Q0.8,-7.9 0.8,-8.3Q0.8,-8.6 1,-8.8L1.1,-8.8Z"/>
+<path id="i12" d="M9.7,-3Q9.9,-3 10,-3.1Q10.1,-3.2 10.1,-3.4L10.1,-8.6L8.4,-10.3L4.8,-10.3Q4.7,-10.3 4.6,-10.2Q4.5,-10.1 4.4,-9.9L4.4,-3.4Q4.5,-3.2 4.6,-3.1Q4.7,-3 4.8,-3L9.7,-3ZM4.8,-1.8Q4.2,-1.8 3.7,-2.3Q3.2,-2.7 3.2,-3.4L3.2,-9.9Q3.2,-10.6 3.7,-11Q4.2,-11.5 4.8,-11.5L8.4,-11.5Q8.9,-11.5 9.2,-11.1L10.9,-9.4Q11.3,-9.1 11.3,-8.6L11.3,-3.4Q11.3,-2.7 10.8,-2.3Q10.4,-1.8 9.7,-1.8L4.8,-1.8ZM1.6,-8.3L2.4,-8.3L2.4,-7.1L1.6,-7.1Q1.4,-7.1 1.3,-6.9Q1.2,-6.8 1.2,-6.7L1.2,-0.2Q1.2,0 1.3,0.1Q1.4,0.2 1.6,0.2L6.5,0.2Q6.6,0.2 6.7,0.1Q6.9,0 6.9,-0.2L6.9,-1L8.1,-1L8.1,-0.2Q8.1,0.5 7.6,1Q7.1,1.4 6.5,1.4L1.6,1.4Q1,1.4 0.5,1Q0,0.5 0,-0.2L0,-6.7Q0,-7.3 0.5,-7.8Q1,-8.3 1.6,-8.3Z"/>
+<path id="i13" d="M7.3,-11.5L8.1,-11.5Q8.4,-11.5 8.7,-11.3Q8.9,-11 8.9,-10.7Q8.9,-10.4 8.7,-10.1Q8.4,-9.9 8.1,-9.9L8.1,-6.5Q8.1,-6.1 8.3,-5.7L11,-1.3Q11.3,-0.8 11.3,-0.3Q11.3,0.4 10.8,0.9Q10.3,1.4 9.6,1.4L1.8,1.4Q1,1.4 0.5,0.9Q0,0.4 0,-0.3Q0,-0.8 0.3,-1.3L3,-5.7Q3.2,-6.1 3.2,-6.5L3.2,-9.9Q2.9,-9.9 2.7,-10.1Q2.4,-10.4 2.4,-10.7Q2.4,-11 2.7,-11.3Q2.9,-11.5 3.2,-11.5L4,-11.5L7.3,-11.5ZM4.8,-6.5Q4.8,-5.6 4.4,-4.8L3.5,-3.4L7.8,-3.4L6.9,-4.8Q6.5,-5.6 6.5,-6.5L6.5,-9.9L4.8,-9.9L4.8,-6.5Z"/>
+<path id="i14" d="M2.1,-7.1L6.3,-7.1L4.2,-2.8L2.1,-7.1Z"/>
+<path id="i15" d="M1.6,-9.5Q1.4,-9.5 1.3,-9.4Q1.2,-9.2 1.2,-9.1L1.2,-1Q1.2,-0.8 1.3,-0.7Q1.4,-0.6 1.6,-0.6L9.7,-0.6Q9.9,-0.6 10,-0.7Q10.1,-0.8 10.1,-1L10.1,-9.1Q10.1,-9.2 10,-9.4Q9.9,-9.5 9.7,-9.5L1.6,-9.5ZM0,-9.1Q0,-9.7 0.5,-10.2Q1,-10.7 1.6,-10.7L9.7,-10.7Q10.4,-10.7 10.8,-10.2Q11.3,-9.7 11.3,-9.1L11.3,-1Q11.3,-0.3 10.8,0.1Q10.4,0.6 9.7,0.6L1.6,0.6Q1,0.6 0.5,0.1Q0,-0.3 0,-1L0,-9.1ZM8.5,-6.2L5.3,-3Q5.1,-2.8 4.8,-2.8Q4.6,-2.8 4.4,-3L2.8,-4.6Q2.6,-4.8 2.6,-5Q2.6,-5.3 2.8,-5.5Q3,-5.7 3.2,-5.7Q3.5,-5.7 3.7,-5.5L4.8,-4.3L7.6,-7.1Q7.8,-7.3 8.1,-7.3Q8.3,-7.3 8.5,-7.1Q8.7,-6.9 8.7,-6.7Q8.7,-6.4 8.5,-6.2L8.5,-6.2Z"/>
+<path id="i16" d="M0,-10.3Q0,-10.8 0.4,-11.2Q0.7,-11.5 1.2,-11.5L8.5,-11.5Q9,-11.5 9.3,-11.2Q9.7,-10.8 9.7,-10.3L9.7,0.8Q9.7,1.1 9.5,1.2Q9.3,1.4 9.1,1.4Q8.9,1.4 8.7,1.3L4.8,-1.4L1,1.3Q0.8,1.4 0.6,1.4Q0.4,1.4 0.2,1.2Q0,1.1 0,0.8L0,-10.3Z"/>
+<path id="i17" d="M3.8,-10.3Q4,-10.2 4,-9.9Q4,-9.6 3.9,-9.5L2.1,-7.4Q1.9,-7.3 1.6,-7.3Q1.4,-7.3 1.2,-7.4L0.2,-8.4Q0,-8.6 0,-8.9Q0,-9.1 0.2,-9.3Q0.4,-9.5 0.6,-9.5Q0.9,-9.5 1,-9.3L1.6,-8.7L3,-10.3Q3.1,-10.5 3.4,-10.5Q3.6,-10.5 3.8,-10.3L3.8,-10.3ZM3.9,-5.4L2.1,-3.4Q1.9,-3.2 1.6,-3.2Q1.4,-3.2 1.2,-3.4L0.2,-4.4Q0,-4.6 0,-4.8Q0,-5.1 0.2,-5.2Q0.4,-5.4 0.6,-5.4Q0.9,-5.4 1,-5.2L1.6,-4.7L3,-6.2Q3.1,-6.4 3.4,-6.4Q3.7,-6.5 3.8,-6.3Q4,-6.1 4,-5.9Q4,-5.6 3.9,-5.4ZM6.5,-9.7L12.1,-9.7Q12.4,-9.7 12.7,-9.4Q12.9,-9.2 12.9,-8.9Q12.9,-8.5 12.7,-8.3Q12.4,-8.1 12.1,-8.1L6.5,-8.1Q6.1,-8.1 5.9,-8.3Q5.7,-8.5 5.7,-8.9Q5.7,-9.2 5.9,-9.4Q6.1,-9.7 6.5,-9.7ZM6.5,-5.6L12.1,-5.6Q12.4,-5.6 12.7,-5.4Q12.9,-5.2 12.9,-4.8Q12.9,-4.5 12.7,-4.3Q12.4,-4 12.1,-4L6.5,-4Q6.1,-4 5.9,-4.3Q5.7,-4.5 5.7,-4.8Q5.7,-5.2 5.9,-5.4Q6.1,-5.6 6.5,-5.6ZM4,-0.8Q4,-1.1 4.3,-1.4Q4.5,-1.6 4.8,-1.6L12.1,-1.6Q12.4,-1.6 12.7,-1.4Q12.9,-1.1 12.9,-0.8Q12.9,-0.4 12.7,-0.2Q12.4,0 12.1,0L4.8,0Q4.5,0 4.3,-0.2Q4,-0.4 4,-0.8ZM1.2,-2Q1.7,-2 2.1,-1.6Q2.4,-1.3 2.4,-0.8Q2.4,-0.3 2.1,0.1Q1.7,0.4 1.2,0.4Q0.7,0.4 0.4,0.1Q0,-0.3 0,-0.8Q0,-1.3 0.4,-1.6Q0.7,-2 1.2,-2Z"/>
+<path id="i18" d="M10.8,-1.5L0.8,-1.5Q0.5,-1.5 0.3,-1.8Q0,-2 0,-2.4L0,-7.7Q0,-8 0.2,-8.3Q0.5,-8.5 0.8,-8.5L10.8,-8.5Q11.1,-8.5 11.4,-8.3Q11.6,-8.1 11.6,-7.7L11.6,-2.4Q11.6,-2 11.4,-1.8Q11.1,-1.5 10.8,-1.5ZM2.8,-3.2L2.8,-5.3L3.9,-3.9L5,-5.3L5,-3.2L6.1,-3.2L6.1,-6.9L5,-6.9L3.9,-5.5L2.8,-6.9L1.7,-6.9L1.7,-3.2L2.8,-3.2ZM10.3,-5L9.2,-5L9.2,-6.9L8.1,-6.9L8.1,-5L6.9,-5L8.6,-3.1L10.3,-5Z"/>
+<path id="i19" d="M2.5,-8Q2,-8 1.6,-7.6Q1.3,-7.3 1.3,-6.8L1.3,-2.1L2.5,-2.1L2.5,-6.8L3.6,-6.8L3.6,-2.7L4.8,-2.7L4.8,-6.8L6,-6.8L6,-2.1L7.1,-2.1L7.1,-6.8Q7.1,-7.3 6.8,-7.6Q6.4,-8 6,-8L2.5,-8Z"/>
+<path id="i20" d="M2.9,-10.3L4.1,-10.3L4.1,-9.1L2.9,-9.1L2.9,-6.2Q2.9,-5.7 2.6,-5.4Q2.2,-5 1.8,-5Q2.2,-5 2.6,-4.7Q2.9,-4.4 2.9,-3.9L2.9,-1L4.1,-1L4.1,0.2L2.9,0.2Q2.4,0.1 2.1,-0.2Q1.8,-0.5 1.8,-1L1.8,-3.3Q1.8,-3.8 1.4,-4.1Q1.1,-4.5 0.6,-4.5L0,-4.5L0,-5.6L0.6,-5.6Q1.1,-5.6 1.4,-6Q1.8,-6.3 1.8,-6.8L1.8,-9.1Q1.8,-9.6 2.1,-9.9Q2.4,-10.3 2.9,-10.3ZM11.1,-10.3Q11.6,-10.3 11.9,-9.9Q12.2,-9.6 12.2,-9.1L12.2,-6.8Q12.2,-6.3 12.6,-6Q12.9,-5.6 13.4,-5.6L14,-5.6L14,-4.5L13.4,-4.5Q12.9,-4.5 12.6,-4.1Q12.2,-3.8 12.2,-3.3L12.2,-1Q12.2,-0.5 11.9,-0.1Q11.6,0.2 11.1,0.2L9.9,0.2L9.9,-1L11.1,-1L11.1,-3.9Q11.1,-4.4 11.4,-4.7Q11.8,-5 12.2,-5Q11.8,-5 11.4,-5.4Q11.1,-5.7 11.1,-6.2L11.1,-9.1L9.9,-9.1L9.9,-10.3L11.1,-10.3ZM7,-3.3Q7.3,-3.3 7.4,-3.1Q7.6,-3 7.6,-2.7Q7.6,-2.5 7.4,-2.3Q7.3,-2.1 7,-2.1Q6.7,-2.1 6.6,-2.3Q6.4,-2.5 6.4,-2.7Q6.4,-3 6.6,-3.1Q6.7,-3.3 7,-3.3ZM4.7,-3.3Q4.9,-3.3 5.1,-3.1Q5.2,-3 5.2,-2.7Q5.2,-2.5 5.1,-2.3Q4.9,-2.1 4.7,-2.1Q4.4,-2.1 4.2,-2.3Q4.1,-2.5 4.1,-2.7Q4.1,-3 4.2,-3.1Q4.4,-3.3 4.7,-3.3ZM9.3,-3.3Q9.6,-3.3 9.8,-3.1Q9.9,-3 9.9,-2.7Q9.9,-2.5 9.8,-2.3Q9.6,-2.1 9.3,-2.1Q9.1,-2.1 8.9,-2.3Q8.8,-2.5 8.8,-2.7Q8.8,-3 8.9,-3.1Q9.1,-3.3 9.3,-3.3Z"/>
+<path id="i21" d="M0.3,-5.9L3.7,-9.3L4.7,-8.2Q4.6,-7.9 4.7,-7.5Q4.9,-7.1 5.2,-7L5.2,-3.7Q5,-3.6 4.8,-3.3Q4.6,-3 4.6,-2.7Q4.6,-2.2 5,-1.9Q5.3,-1.5 5.8,-1.5Q6.3,-1.5 6.7,-1.9Q7,-2.2 7,-2.7Q7,-3 6.8,-3.3Q6.7,-3.6 6.4,-3.7L6.4,-6.5L7.6,-5.3Q7.6,-5.2 7.6,-5Q7.6,-4.5 7.9,-4.2Q8.3,-3.9 8.7,-3.9Q9.2,-3.9 9.6,-4.2Q9.9,-4.5 9.9,-5Q9.9,-5.5 9.6,-5.9Q9.2,-6.2 8.8,-6.2Q8.5,-6.2 8.5,-6.2Q8.5,-6.1 6.9,-7.7Q7.1,-8.1 6.9,-8.5Q6.7,-8.9 6.3,-9Q5.9,-9.2 5.5,-9.1L4.5,-10.1L5,-10.5Q5.3,-10.9 5.8,-10.9Q6.3,-10.9 6.7,-10.5L11.3,-5.9Q11.6,-5.5 11.6,-5Q11.6,-4.5 11.3,-4.2L6.7,0.5Q6.3,0.8 5.8,0.8Q5.3,0.8 5,0.5L0.3,-4.2Q0,-4.5 0,-5Q0,-5.5 0.3,-5.9Z"/>
+<path id="i22" d="M4.2,-0.7L-0.1,-5L4.2,-9.4L8.5,-5L4.2,-0.7Z"/>
+<path id="i23" d="M7.3,-10.3Q7.3,-10.3 7.2,-10.3L5.2,-9.5L7.3,-8.7L9.3,-9.5L7.3,-10.3ZM3.4,-9.2Q3.4,-9.6 3.7,-10Q3.9,-10.3 4.4,-10.5L6.8,-11.4Q7.3,-11.6 7.8,-11.4L10.2,-10.5Q10.6,-10.3 10.9,-10Q11.1,-9.6 11.1,-9.2L11.1,-6.3Q11.1,-6.3 11.1,-6.3Q11.2,-6.3 11.2,-6.3L13.6,-5.4Q14,-5.2 14.3,-4.9Q14.5,-4.5 14.5,-4.1L14.5,-1Q14.5,-0.6 14.3,-0.3Q14.1,0.1 13.7,0.2L11.3,1.3Q10.7,1.6 10.1,1.3L7.3,0.1L4.4,1.3Q3.8,1.6 3.3,1.3L0.8,0.2Q0.4,0.1 0.2,-0.3Q0,-0.6 0,-1L0,-4.1Q0,-4.5 0.3,-4.9Q0.5,-5.2 0.9,-5.4L3.3,-6.3Q3.4,-6.3 3.4,-6.3Q3.4,-6.3 3.4,-6.3L3.4,-9.2ZM9.9,-6.2L9.9,-8.4L7.8,-7.6L7.8,-5.4L9.9,-6.2ZM3.9,-5.2Q3.8,-5.2 3.8,-5.2L1.8,-4.4L3.8,-3.6L5.9,-4.4L3.9,-5.2ZM4.4,0L6.5,-0.9L6.5,-3.3L4.4,-2.5L4.4,0ZM10.6,-5.2L8.7,-4.4L10.7,-3.6L12.8,-4.4L10.8,-5.2Q10.7,-5.2 10.6,-5.2ZM13.2,-0.9Q13.3,-0.9 13.3,-1L13.3,-3.3L11.2,-2.5L11.2,0L13.2,-0.9Z"/>
+<path id="i24" d="M4.4,0L2.1,0L3.9,-5.1L2.1,-10.2L4.4,-10.2L6.3,-5.1L4.4,0Z"/>
+<path id="i25" d="M11.1,-7.7L8.7,-5.3Q8.4,-5 8.1,-5Q7.7,-5 7.5,-5.3Q7.3,-5.5 7.3,-5.9Q7.3,-6.2 7.5,-6.4L8.6,-7.5L0.8,-7.5Q0.5,-7.5 0.2,-7.7Q0,-7.9 0,-8.3Q0,-8.6 0.2,-8.8Q0.5,-9.1 0.8,-9.1L8.6,-9.1L7.5,-10.1Q7.3,-10.4 7.3,-10.7Q7.3,-11 7.5,-11.3Q7.7,-11.5 8.1,-11.5Q8.4,-11.5 8.7,-11.3L11.1,-8.8Q11.3,-8.6 11.3,-8.3Q11.3,-7.9 11.1,-7.7ZM2.7,1.2L0.2,-1.2Q0,-1.5 0,-1.8Q0,-2.2 0.2,-2.4L2.7,-4.8Q2.9,-5 3.2,-5Q3.6,-5 3.8,-4.8Q4,-4.6 4,-4.2Q4,-3.9 3.8,-3.7L2.8,-2.6L10.5,-2.6Q10.8,-2.6 11.1,-2.4Q11.3,-2.2 11.3,-1.8Q11.3,-1.5 11.1,-1.2Q10.8,-1 10.5,-1L2.8,-1L3.8,0Q4,0.3 4,0.6Q4,1 3.8,1.2Q3.6,1.4 3.2,1.4Q2.9,1.4 2.7,1.2Z"/>
+<path id="i26" d="M6.8,-11.7Q7.2,-12 7.8,-12Q8.3,-12 8.7,-11.6Q9.1,-11.3 9.1,-10.7Q9.1,-10.5 9,-10.2L7.6,-7.2L9.5,-7.2Q10,-7.2 10.4,-6.9Q10.8,-6.7 10.9,-6.3Q11.1,-5.9 11,-5.4Q10.9,-4.9 10.6,-4.6L4.1,1.7Q3.8,2 3.4,2L3.1,2Q2.7,2 2.3,1.6Q2,1.3 2,0.9Q2,0.6 2.1,0.5L3.4,-2.9L1.5,-2.9Q1.1,-2.9 0.7,-3.1Q0.3,-3.4 0.1,-3.8Q-0.1,-4.2 0,-4.7Q0.1,-5.1 0.5,-5.5L6.8,-11.7ZM7.7,-10.7L1.4,-4.5Q1.3,-4.5 1.3,-4.4Q1.3,-4.2 1.5,-4.2L4.4,-4.2Q4.7,-4.2 4.9,-4Q5.1,-3.8 5.1,-3.5Q5.1,-3.4 5,-3.3L3.5,0.4L9.6,-5.5Q9.7,-5.6 9.7,-5.7Q9.7,-5.9 9.5,-5.9L6.6,-5.9Q6.3,-5.9 6.1,-6.1Q5.9,-6.3 6,-6.6Q6,-6.7 6,-6.8L7.8,-10.7L7.8,-10.7L7.8,-10.7L7.7,-10.7Z"/>
+<path id="i27" d="M0,-0.7L0,-9.4L8.5,-5L0,-0.7Z"/>
+<path id="i28" d="M0.5,-4.6L1.4,-5.5L3.4,-3.5L6.9,-8.7L7.9,-8L3.5,-1.6L0.5,-4.6Z"/>
+<path id="i29" d="M0,-9.1L1.2,-9.1L1.2,-5.6L3.5,-5.6L3.5,-9.1L4.7,-9.1L4.7,-1L3.5,-1L3.5,-4.5L1.2,-4.5L1.2,-1L0,-1L0,-9.1ZM6.4,-1L6.4,-2.1L7.6,-2.1L7.6,-7.8L6.1,-6.9L6.1,-8.3L7.6,-9.1L8.8,-9.1L8.8,-2.1L9.9,-2.1L9.9,-1L6.4,-1Z"/>
+<path id="i30" d="M5.2,-6.8L6.4,-6.8L6.4,-8L5.2,-8L5.2,-6.8ZM5.8,-0.4Q4.6,-0.4 3.5,-1Q2.4,-1.6 1.8,-2.7Q1.1,-3.8 1.1,-5Q1.1,-6.3 1.8,-7.4Q2.4,-8.5 3.5,-9.1Q4.6,-9.7 5.8,-9.7Q7.1,-9.7 8.2,-9.1Q9.2,-8.5 9.9,-7.4Q10.5,-6.3 10.5,-5Q10.5,-3.8 9.9,-2.7Q9.2,-1.6 8.2,-1Q7.1,-0.4 5.8,-0.4ZM5.8,-10.9Q4.7,-10.9 3.6,-10.4Q2.5,-10 1.7,-9.2Q0.9,-8.3 0.4,-7.3Q0,-6.2 0,-5Q0,-3.9 0.4,-2.8Q0.9,-1.7 1.7,-0.9Q2.5,-0.1 3.6,0.4Q4.7,0.8 5.8,0.8Q7,0.8 8.1,0.4Q9.1,-0.1 10,-0.9Q10.8,-1.7 11.2,-2.8Q11.6,-3.9 11.6,-5Q11.6,-6.2 11.2,-7.3Q10.8,-8.3 10,-9.2Q9.1,-10 8.1,-10.4Q7,-10.9 5.8,-10.9ZM5.2,-2.1L6.4,-2.1L6.4,-5.6L5.2,-5.6L5.2,-2.1Z"/>
+<path id="i31" d="M0,-9.1L1.2,-9.1L1.2,-5.6L3.5,-5.6L3.5,-9.1L4.7,-9.1L4.7,-1L3.5,-1L3.5,-4.5L1.2,-4.5L1.2,-1L0,-1L0,-9.1ZM10.5,-1L7,-1Q6.5,-1 6.2,-1.3Q5.8,-1.6 5.8,-2.1Q5.8,-2.6 6.1,-2.9L9,-6Q9.3,-6.3 9.3,-6.8Q9.3,-7.3 9,-7.6Q8.6,-8 8.2,-8Q7.7,-8 7.3,-7.6Q7,-7.3 7,-6.8L5.8,-6.8Q5.8,-7.8 6.5,-8.4Q7.2,-9.1 8.2,-9.1Q9.1,-9.1 9.8,-8.4Q10.5,-7.8 10.5,-6.8Q10.5,-5.8 9.8,-5.1L7,-2.1L10.5,-2.1L10.5,-1Z"/>
+<path id="i32" d="M9.3,-10.3L1.2,-10.3Q0.7,-10.3 0.3,-9.9Q0,-9.6 0,-9.1L0,-1Q0,-0.5 0.3,-0.1Q0.7,0.2 1.2,0.2L9.3,0.2Q9.8,0.2 10.2,-0.1Q10.5,-0.5 10.5,-1L10.5,-9.1Q10.5,-9.6 10.2,-9.9Q9.8,-10.3 9.3,-10.3ZM9.3,-9.1L9.3,-1L1.2,-1L1.2,-9.1L9.3,-9.1Z"/>
+<path id="i33" d="M3.7,-0.7L5.9,-3.5Q6.3,-4 6.7,-4.1L0.3,-4.1L0.3,-5.2L6.6,-5.2Q6.4,-5.2 6.3,-5.4Q6.1,-5.5 5.9,-5.7L3.7,-8.5L5.2,-8.5L8.3,-4.6L5.2,-0.7L3.7,-0.7Z"/>
+</defs>
+<rect width="1204" height="722" rx="10" fill="#1f1f1f" stroke="#2b2b2b" filter="url(#sh)"/>
+<path d="M0.5,34 V10.5 A10,10 0 0 1 10.5,0.5 H1193.5 A10,10 0 0 1 1203.5,10.5 V34 Z" fill="#181818"/>
+<path d="M0.5,674 V711.5 A10,10 0 0 0 10.5,721.5 H1193.5 A10,10 0 0 0 1203.5,711.5 V674 Z" fill="#181818"/>
+<path d="M0,34H1204M0,674H1204" stroke="#2b2b2b"/>
+<circle cx="20" cy="17.0" r="6" fill="#ff5f57"/>
+<circle cx="40" cy="17.0" r="6" fill="#febc2e"/>
+<circle cx="60" cy="17.0" r="6" fill="#28c840"/>
+<rect x="539.6" y="9" width="16" height="16" rx="3.52" fill="url(#lg)"/><path d="M543.6,13h8v8h-8ZM544.76,14.16v1h5.69v-1ZM544.76,16.12v3.72h1.25v-3.72ZM546.94,16.12v3.72h3.5v-3.72Z" fill="#fff" fill-rule="evenodd"/>
+<text class="ti" x="614" y="21.5" text-anchor="middle">workspace.nvim</text>
+<g>
+<rect x="854" y="696" width="26" height="4" rx="2" fill="#2d2d2d"/>
+<rect class="pg p0" x="854" y="696" width="26" height="4" rx="2"/>
+<rect x="885" y="696" width="26" height="4" rx="2" fill="#2d2d2d"/>
+<rect class="pg p1" x="885" y="696" width="26" height="4" rx="2"/>
+<rect x="916" y="696" width="26" height="4" rx="2" fill="#2d2d2d"/>
+<rect class="pg p2" x="916" y="696" width="26" height="4" rx="2"/>
+<rect x="947" y="696" width="26" height="4" rx="2" fill="#2d2d2d"/>
+<rect class="pg p3" x="947" y="696" width="26" height="4" rx="2"/>
+<rect x="978" y="696" width="26" height="4" rx="2" fill="#2d2d2d"/>
+<rect class="pg p4" x="978" y="696" width="26" height="4" rx="2"/>
+<rect x="1009" y="696" width="26" height="4" rx="2" fill="#2d2d2d"/>
+<rect class="pg p5" x="1009" y="696" width="26" height="4" rx="2"/>
+<rect x="1040" y="696" width="26" height="4" rx="2" fill="#2d2d2d"/>
+<rect class="pg p6" x="1040" y="696" width="26" height="4" rx="2"/>
+<rect x="1071" y="696" width="26" height="4" rx="2" fill="#2d2d2d"/>
+<rect class="pg p7" x="1071" y="696" width="26" height="4" rx="2"/>
+<rect x="1102" y="696" width="26" height="4" rx="2" fill="#2d2d2d"/>
+<rect class="pg p8" x="1102" y="696" width="26" height="4" rx="2"/>
+<rect x="1133" y="696" width="26" height="4" rx="2" fill="#2d2d2d"/>
+<rect class="pg p9" x="1133" y="696" width="26" height="4" rx="2"/>
+<rect x="1164" y="696" width="26" height="4" rx="2" fill="#2d2d2d"/>
+<rect class="pg p10" x="1164" y="696" width="26" height="4" rx="2"/>
+</g>
+<g class="sc intro">
+<text class="pr" x="14" y="60.6">$</text>
+<text class="cm" x="30.8" y="60.6" textLength="126">scripts/demo.sh</text>
+<g class="ty"><rect class="cur" x="30.8" y="49" width="8.4" height="15"/><rect x="39.2" y="48" width="134.4" height="17" fill="#1f1f1f"/></g>
+<text class="cap" x="16" y="703">a multi-repo workspace IDE, built on Neovim</text>
+</g>
+<g class="sc poster k0">
+<g transform="translate(14,48)">
+<rect class="f0" x="-14" y="-14" width="1204" height="640"/>
+<rect class="f1" x="0" y="17" width="42" height="561"/>
+<rect class="f1" x="0" y="595" width="1176" height="17"/>
+<rect class="f1" x="50.4" y="17" width="252" height="238"/>
+<rect class="f1" x="50.4" y="272" width="252" height="306"/>
+<rect class="f1" x="67.2" y="578" width="1066.8" height="17"/>
+<rect class="f1" x="210" y="0" width="966" height="17"/>
+<rect class="f2" x="50.4" y="255" width="252" height="17"/>
+<rect class="f2" x="369.6" y="34" width="806.4" height="17"/>
+<rect class="f3" x="386.4" y="442" width="50.4" height="17"/>
+<rect class="f4" x="0" y="578" width="67.2" height="17"/>
+<rect class="f4" x="1134" y="578" width="42" height="17"/>
+<rect class="f5" x="0" y="0" width="84" height="17"/>
+<rect class="f6" x="45.7" y="17" width="1" height="561"/>
+<rect class="f6" x="62.5" y="136" width="1" height="153"/>
+<rect class="f6" x="79.3" y="136" width="1" height="43"/>
+<rect class="f6" x="79.3" y="144" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="161" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="178" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="187" width="1" height="94"/>
+<rect class="f6" x="96.1" y="195" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="212" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="229" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="246" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="263" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="280" width="4.7" height="1"/>
+<rect class="f6" x="306.1" y="17" width="1" height="561"/>
+<rect class="f7" x="0" y="17" width="2.1" height="17"/>
+<rect class="f8" x="373.3" y="136" width="1" height="68"/>
+<rect class="f8" x="373.3" y="272" width="1" height="34"/>
+<rect class="f8" x="373.3" y="357" width="1" height="51"/>
+<rect class="f9" x="314.5" y="136" width="1" height="85"/>
+<rect class="f9" x="314.5" y="272" width="1" height="51"/>
+<rect class="f9" x="314.5" y="357" width="1" height="68"/>
+<rect class="f10" x="319.2" y="425" width="2.1" height="17"/>
+<rect class="f11" x="319.2" y="374" width="2.1" height="17"/>
+<text class="t2" x="8.4" y="12.6">¹</text>
+<text class="t2" x="42" y="12.6" textLength="33.6">vega</text>
+<text class="t3" x="92.4" y="12.6">¹</text>
+<text class="t4" x="126" y="12.6" textLength="58.8">main.go</text>
+<text class="t5" x="193.2" y="12.6">×</text>
+<text class="t4" x="75.6" y="29.6" textLength="42">orbit</text>
+<text class="t9" x="319.2" y="29.6" textLength="100.8">orbit › vega</text>
+<text class="t10" x="428.4" y="29.6" textLength="50.4">master</text>
+<text class="t8" x="495.6" y="29.6">1</text>
+<text class="t5" x="529.2" y="29.6" textLength="117.6">services/vega/</text>
+<text class="t4" x="646.8" y="29.6" textLength="58.8">main.go</text>
+<text class="t5" x="67.2" y="46.6" textLength="58.8">~/orbit</text>
+<text class="t4" x="352.8" y="46.6">1</text>
+<text class="t11" x="369.6" y="46.6" textLength="680.4">// Command vega is an HTTP greeting service in the orbit workspace. It depends on</text>
+<text class="t12" x="1066.8" y="46.6" textLength="109.2">workspace, 04</text>
+<text class="t14" x="92.4" y="63.6" textLength="84">.workspace</text>
+<text class="t5" x="352.8" y="63.6">2</text>
+<text class="t11" x="369.6" y="63.6" textLength="630">// the shared packages/nebula module (a cross-repo edge the workspace graph</text>
+<text class="t4" x="109.2" y="80.6" textLength="50.4">deploy</text>
+<text class="t11" x="176.4" y="80.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="80.6">3</text>
+<text class="t11" x="369.6" y="80.6" textLength="134.4">// knows about).</text>
+<text class="t14" x="92.4" y="97.6" textLength="75.6">frontends</text>
+<text class="t5" x="352.8" y="97.6">4</text>
+<text class="t15" x="369.6" y="97.6" textLength="58.8">package</text>
+<text class="t6" x="436.8" y="97.6" textLength="33.6">main</text>
+<text class="t14" x="92.4" y="114.6" textLength="67.2">packages</text>
+<text class="t5" x="352.8" y="114.6">5</text>
+<text class="t14" x="92.4" y="131.6" textLength="67.2">services</text>
+<text class="t5" x="310.8" y="131.6">-</text>
+<text class="t5" x="352.8" y="131.6">6</text>
+<text class="t15" x="369.6" y="131.6" textLength="50.4">import</text>
+<text class="t7" x="428.4" y="131.6">(</text>
+<text class="t4" x="126" y="148.6" textLength="33.6">lyra</text>
+<text class="t11" x="176.4" y="148.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="148.6">7</text>
+<text class="t16" x="403.2" y="148.6" textLength="42">"fmt"</text>
+<text class="t17" x="126" y="165.6" textLength="33.6">nova</text>
+<text class="t11" x="176.4" y="165.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="165.6">1</text>
+<text class="t5" x="352.8" y="165.6">8</text>
+<text class="t16" x="403.2" y="165.6" textLength="84">"net/http"</text>
+<text class="t9" x="126" y="182.6" textLength="33.6">vega</text>
+<text class="t11" x="176.4" y="182.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="182.6">1</text>
+<text class="t5" x="352.8" y="182.6">9</text>
+<text class="t14" x="126" y="199.6" textLength="134.4">.claude/commands</text>
+<text class="t5" x="344.4" y="199.6" textLength="16.8">10</text>
+<text class="t16" x="403.2" y="199.6" textLength="117.6">"orbit/nebula"</text>
+<text class="t7" x="126" y="216.6" textLength="75.6">CLAUDE.md</text>
+<text class="t5" x="344.4" y="216.6" textLength="16.8">11</text>
+<text class="t7" x="369.6" y="216.6">)</text>
+<text class="t7" x="126" y="233.6" textLength="50.4">go.mod</text>
+<text class="t5" x="344.4" y="233.6" textLength="16.8">12</text>
+<text class="t7" x="126" y="250.6" textLength="126">handler_test.go</text>
+<text class="t5" x="344.4" y="250.6" textLength="16.8">13</text>
+<text class="t11" x="369.6" y="250.6" textLength="596.4">// handler greets the ?name= query param via the shared nebula package.</text>
+<text class="t18" x="126" y="267.6" textLength="58.8">main.go</text>
+<text class="t5" x="310.8" y="267.6">-</text>
+<text class="t5" x="344.4" y="267.6" textLength="16.8">14</text>
+<text class="t13" x="369.6" y="267.6" textLength="33.6">func</text>
+<text class="t1" x="411.6" y="267.6" textLength="58.8">handler</text>
+<text class="t7" x="470.4" y="267.6">(</text>
+<text class="t19" x="478.8" y="267.6">w</text>
+<text class="t6" x="495.6" y="267.6" textLength="33.6">http</text>
+<text class="t7" x="529.2" y="267.6">.</text>
+<text class="t6" x="537.6" y="267.6" textLength="117.6">ResponseWriter</text>
+<text class="t7" x="655.2" y="267.6">,</text>
+<text class="t19" x="672" y="267.6">r</text>
+<text class="t7" x="688.8" y="267.6">*</text>
+<text class="t6" x="697.2" y="267.6" textLength="33.6">http</text>
+<text class="t7" x="730.8" y="267.6">.</text>
+<text class="t6" x="739.2" y="267.6" textLength="58.8">Request</text>
+<text class="t7" x="798" y="267.6" textLength="25.2">) {</text>
+<text class="t7" x="126" y="284.6" textLength="84">tasks.json</text>
+<text class="t5" x="344.4" y="284.6" textLength="16.8">15</text>
+<text class="t19" x="403.2" y="284.6" textLength="33.6">name</text>
+<text class="t7" x="445.2" y="284.6" textLength="16.8">:=</text>
+<text class="t19" x="470.4" y="284.6">r</text>
+<text class="t7" x="478.8" y="284.6">.</text>
+<text class="t19" x="487.2" y="284.6" textLength="25.2">URL</text>
+<text class="t7" x="512.4" y="284.6">.</text>
+<text class="t1" x="520.8" y="284.6" textLength="42">Query</text>
+<text class="t7" x="562.8" y="284.6" textLength="25.2">().</text>
+<text class="t1" x="588" y="284.6" textLength="25.2">Get</text>
+<text class="t7" x="613.2" y="284.6">(</text>
+<text class="t16" x="621.6" y="284.6" textLength="50.4">"name"</text>
+<text class="t7" x="672" y="284.6">)</text>
+<text class="t7" x="92.4" y="301.6" textLength="84">.gitignore</text>
+<text class="t5" x="344.4" y="301.6" textLength="16.8">16</text>
+<text class="t19" x="403.2" y="301.6" textLength="25.2">fmt</text>
+<text class="t7" x="428.4" y="301.6">.</text>
+<text class="t1" x="436.8" y="301.6" textLength="67.2">Fprintln</text>
+<text class="t7" x="504" y="301.6">(</text>
+<text class="t19" x="512.4" y="301.6">w</text>
+<text class="t7" x="520.8" y="301.6">,</text>
+<text class="t19" x="537.6" y="301.6" textLength="50.4">nebula</text>
+<text class="t7" x="588" y="301.6">.</text>
+<text class="t1" x="596.4" y="301.6" textLength="25.2">New</text>
+<text class="t7" x="621.6" y="301.6">(</text>
+<text class="t19" x="630" y="301.6" textLength="33.6">name</text>
+<text class="t7" x="663.6" y="301.6" textLength="16.8">).</text>
+<text class="t1" x="680.4" y="301.6" textLength="42">Hello</text>
+<text class="t7" x="722.4" y="301.6" textLength="25.2">())</text>
+<text class="t7" x="92.4" y="318.6" textLength="75.6">CLAUDE.md</text>
+<text class="t5" x="344.4" y="318.6" textLength="16.8">17</text>
+<text class="t7" x="369.6" y="318.6">}</text>
+<text class="t7" x="92.4" y="335.6" textLength="58.8">go.work</text>
+<text class="t5" x="344.4" y="335.6" textLength="16.8">18</text>
+<text class="t7" x="92.4" y="352.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="310.8" y="352.6">-</text>
+<text class="t5" x="344.4" y="352.6" textLength="16.8">19</text>
+<text class="t13" x="369.6" y="352.6" textLength="33.6">func</text>
+<text class="t1" x="411.6" y="352.6" textLength="33.6">main</text>
+<text class="t7" x="445.2" y="352.6" textLength="33.6">() {</text>
+<text class="t20" x="67.2" y="369.6" textLength="50.4">? help</text>
+<text class="t5" x="344.4" y="369.6" textLength="16.8">20</text>
+<text class="t19" x="403.2" y="369.6" textLength="33.6">http</text>
+<text class="t7" x="436.8" y="369.6">.</text>
+<text class="t1" x="445.2" y="369.6" textLength="84">HandleFunc</text>
+<text class="t7" x="529.2" y="369.6">(</text>
+<text class="t16" x="537.6" y="369.6" textLength="25.2">"/"</text>
+<text class="t7" x="562.8" y="369.6">,</text>
+<text class="t19" x="579.6" y="369.6" textLength="58.8">handler</text>
+<text class="t7" x="638.4" y="369.6">)</text>
+<text class="t5" x="344.4" y="386.6" textLength="16.8">21</text>
+<text class="t19" x="403.2" y="386.6" textLength="25.2">fmt</text>
+<text class="t7" x="428.4" y="386.6">.</text>
+<text class="t1" x="436.8" y="386.6" textLength="58.8">Println</text>
+<text class="t7" x="495.6" y="386.6">(</text>
+<text class="t16" x="504" y="386.6" textLength="352.8">"vega: listening on http://localhost:8080"</text>
+<text class="t7" x="856.8" y="386.6">)</text>
+<text class="t5" x="344.4" y="403.6" textLength="16.8">22</text>
+<text class="t19" x="403.2" y="403.6">_</text>
+<text class="t7" x="420" y="403.6">=</text>
+<text class="t19" x="436.8" y="403.6" textLength="33.6">http</text>
+<text class="t7" x="470.4" y="403.6">.</text>
+<text class="t1" x="478.8" y="403.6" textLength="117.6">ListenAndServe</text>
+<text class="t7" x="596.4" y="403.6">(</text>
+<text class="t16" x="604.8" y="403.6" textLength="58.8">":8080"</text>
+<text class="t7" x="663.6" y="403.6">,</text>
+<text class="t13" x="680.4" y="403.6" textLength="25.2">nil</text>
+<text class="t7" x="705.6" y="403.6">)</text>
+<text class="t5" x="344.4" y="420.6" textLength="16.8">23</text>
+<text class="t7" x="369.6" y="420.6">}</text>
+<text class="t5" x="344.4" y="437.6" textLength="16.8">24</text>
+<text class="t5" x="344.4" y="454.6" textLength="16.8">25</text>
+<text class="t11" x="369.6" y="454.6" textLength="16.8">//</text>
+<text class="t21" x="394.8" y="454.6" textLength="33.6">TODO</text>
+<text class="t22" x="428.4" y="454.6">:</text>
+<text class="t23" x="445.2" y="454.6" textLength="193.2">rate-limit this handler</text>
+<text class="t24" x="8.4" y="590.6" textLength="50.4">NORMAL</text>
+<text class="t18" x="84" y="590.6" textLength="50.4">master</text>
+<text class="t4" x="151.2" y="590.6" textLength="58.8">main.go</text>
+<text class="t5" x="991.2" y="590.6" textLength="16.8">go</text>
+<text class="t6" x="1041.6" y="590.6" textLength="42">gopls</text>
+<text class="t5" x="1100.4" y="590.6" textLength="16.8">4%</text>
+<text class="t24" x="1142.4" y="590.6" textLength="25.2">1:1</text>
+<use href="#i0" x="25.2" y="12.6" class="t0"/>
+<use href="#i1" x="109.2" y="12.6" class="t1"/>
+<use href="#i2" x="8.4" y="29.6" class="t6"/>
+<use href="#i3" x="58.8" y="29.6" class="t7"/>
+<use href="#i4" x="487.2" y="29.6" class="t8"/>
+<use href="#i5" x="722.4" y="29.6" class="t6"/>
+<use href="#i6" x="8.4" y="46.6" class="t5"/>
+<use href="#i7" x="8.4" y="63.6" class="t5"/>
+<use href="#i8" x="75.6" y="63.6" class="t13"/>
+<use href="#i9" x="8.4" y="80.6" class="t5"/>
+<use href="#i8" x="75.6" y="80.6" class="t13"/>
+<use href="#i10" x="92.4" y="80.6" class="t5"/>
+<use href="#i11" x="8.4" y="97.6" class="t5"/>
+<use href="#i8" x="75.6" y="97.6" class="t13"/>
+<use href="#i12" x="8.4" y="114.6" class="t5"/>
+<use href="#i8" x="75.6" y="114.6" class="t13"/>
+<use href="#i13" x="8.4" y="131.6" class="t5"/>
+<use href="#i14" x="75.6" y="131.6" class="t13"/>
+<use href="#i15" x="8.4" y="148.6" class="t5"/>
+<use href="#i8" x="92.4" y="148.6" class="t13"/>
+<use href="#i10" x="109.2" y="148.6" class="t5"/>
+<use href="#i16" x="8.4" y="165.6" class="t5"/>
+<use href="#i8" x="92.4" y="165.6" class="t13"/>
+<use href="#i10" x="109.2" y="165.6" class="t5"/>
+<use href="#i4" x="235.2" y="165.6" class="t10"/>
+<use href="#i17" x="8.4" y="182.6" class="t5"/>
+<use href="#i14" x="92.4" y="182.6" class="t13"/>
+<use href="#i10" x="109.2" y="182.6" class="t6"/>
+<use href="#i4" x="235.2" y="182.6" class="t10"/>
+<use href="#i8" x="109.2" y="199.6" class="t13"/>
+<use href="#i18" x="109.2" y="216.6" class="t5"/>
+<use href="#i19" x="109.2" y="233.6" class="t5"/>
+<use href="#i1" x="109.2" y="250.6" class="t5"/>
+<use href="#i1" x="109.2" y="267.6" class="t5"/>
+<use href="#i20" x="109.2" y="284.6" class="t5"/>
+<use href="#i21" x="75.6" y="301.6" class="t5"/>
+<use href="#i18" x="75.6" y="318.6" class="t5"/>
+<use href="#i1" x="75.6" y="335.6" class="t5"/>
+<use href="#i18" x="75.6" y="352.6" class="t5"/>
+<use href="#i22" x="1024.8" y="590.6" class="t6"/>
+<path d="M0,15.5h84" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M84,15.5h109.2" stroke="#0a7aca" stroke-width="1"/>
+<path d="M193.2,15.5h982.8" stroke="#2b2b2b" stroke-width="1"/>
+<rect class="f12" x="369.6" y="34" width="8.4" height="17"/>
+<text class="t25" x="369.6" y="46.6">/</text>
+</g>
+<rect class="key" x="16" y="686" width="58" height="24" rx="5"/><text class="kt" x="45" y="702.5" text-anchor="middle">space</text><rect class="key" x="79" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="91.2" y="702.5" text-anchor="middle">e</text><text class="cap" x="117.4" y="703">the activity bar and the file tree: each repo is a root, with its branch and git status</text>
+</g>
+<g class="sc k1">
+<g transform="translate(14,48)">
+<rect class="f13" x="-14" y="-14" width="1204" height="640"/>
+<rect class="f1" x="0" y="17" width="42" height="561"/>
+<rect class="f1" x="0" y="595" width="1176" height="17"/>
+<rect class="f1" x="50.4" y="153" width="67.2" height="102"/>
+<rect class="f1" x="50.4" y="272" width="67.2" height="170"/>
+<rect class="f1" x="50.4" y="17" width="252" height="136"/>
+<rect class="f1" x="50.4" y="442" width="252" height="136"/>
+<rect class="f1" x="67.2" y="578" width="1108.8" height="17"/>
+<rect class="f1" x="210" y="0" width="966" height="17"/>
+<rect class="f0" x="42" y="17" width="8.4" height="561"/>
+<rect class="f0" x="84" y="0" width="126" height="17"/>
+<rect class="f0" x="302.4" y="34" width="67.2" height="17"/>
+<rect class="f0" x="302.4" y="442" width="84" height="17"/>
+<rect class="f0" x="302.4" y="17" width="873.6" height="17"/>
+<rect class="f0" x="302.4" y="51" width="873.6" height="102"/>
+<rect class="f0" x="302.4" y="459" width="873.6" height="119"/>
+<rect class="f0" x="436.8" y="442" width="739.2" height="17"/>
+<rect class="f0" x="1075.2" y="153" width="100.8" height="289"/>
+<rect class="f2" x="50.4" y="255" width="67.2" height="17"/>
+<rect class="f2" x="126" y="391" width="940.8" height="17"/>
+<rect class="f2" x="369.6" y="34" width="806.4" height="17"/>
+<rect class="f3" x="386.4" y="442" width="50.4" height="17"/>
+<rect class="f4" x="0" y="578" width="67.2" height="17"/>
+<rect class="f5" x="0" y="0" width="84" height="17"/>
+<rect class="f14" x="126" y="391" width="4.2" height="17"/>
+<rect class="f6" x="45.7" y="17" width="1" height="561"/>
+<rect class="f6" x="62.5" y="136" width="1" height="153"/>
+<rect class="f6" x="79.3" y="136" width="1" height="43"/>
+<rect class="f6" x="79.3" y="144" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="161" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="178" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="187" width="1" height="94"/>
+<rect class="f6" x="96.1" y="195" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="212" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="229" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="246" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="263" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="280" width="4.7" height="1"/>
+<rect class="f6" x="306.1" y="17" width="1" height="136"/>
+<rect class="f6" x="306.1" y="442" width="1" height="136"/>
+<rect class="f7" x="0" y="17" width="2.1" height="17"/>
+<rect class="f8" x="121.3" y="170" width="1" height="255"/>
+<rect class="f8" x="302.4" y="161" width="764.4" height="1"/>
+<rect class="f8" x="373.3" y="136" width="1" height="17"/>
+<rect class="f8" x="462" y="433" width="604.8" height="1"/>
+<rect class="f8" x="1070.5" y="170" width="1" height="255"/>
+<rect class="f9" x="314.5" y="136" width="1" height="17"/>
+<path class="s0" d="M121.8,170V165.7A4.2,4.2 0 0 1 126,161.5H126"/>
+<path class="s0" d="M1066.8,161.5H1066.8A4.2,4.2 0 0 1 1071,165.7V170"/>
+<path class="s0" d="M121.8,425V429.3A4.2,4.2 0 0 0 126,433.5H126"/>
+<path class="s0" d="M1066.8,433.5H1066.8A4.2,4.2 0 0 0 1071,429.3V425"/>
+<text class="t2" x="8.4" y="12.6">¹</text>
+<text class="t2" x="42" y="12.6" textLength="33.6">vega</text>
+<text class="t3" x="92.4" y="12.6">¹</text>
+<text class="t4" x="126" y="12.6" textLength="58.8">main.go</text>
+<text class="t5" x="193.2" y="12.6">×</text>
+<text class="t4" x="75.6" y="29.6" textLength="42">orbit</text>
+<text class="t9" x="319.2" y="29.6" textLength="100.8">orbit › vega</text>
+<text class="t10" x="428.4" y="29.6" textLength="50.4">master</text>
+<text class="t8" x="495.6" y="29.6">1</text>
+<text class="t5" x="529.2" y="29.6" textLength="117.6">services/vega/</text>
+<text class="t4" x="646.8" y="29.6" textLength="58.8">main.go</text>
+<text class="t5" x="67.2" y="46.6" textLength="58.8">~/orbit</text>
+<text class="t4" x="352.8" y="46.6">1</text>
+<text class="t11" x="369.6" y="46.6" textLength="680.4">// Command vega is an HTTP greeting service in the orbit workspace. It depends on</text>
+<text class="t14" x="92.4" y="63.6" textLength="84">.workspace</text>
+<text class="t5" x="352.8" y="63.6">2</text>
+<text class="t11" x="369.6" y="63.6" textLength="630">// the shared packages/nebula module (a cross-repo edge the workspace graph</text>
+<text class="t4" x="109.2" y="80.6" textLength="50.4">deploy</text>
+<text class="t11" x="176.4" y="80.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="80.6">3</text>
+<text class="t11" x="369.6" y="80.6" textLength="134.4">// knows about).</text>
+<text class="t14" x="92.4" y="97.6" textLength="75.6">frontends</text>
+<text class="t5" x="352.8" y="97.6">4</text>
+<text class="t15" x="369.6" y="97.6" textLength="58.8">package</text>
+<text class="t6" x="436.8" y="97.6" textLength="33.6">main</text>
+<text class="t14" x="92.4" y="114.6" textLength="67.2">packages</text>
+<text class="t5" x="352.8" y="114.6">5</text>
+<text class="t14" x="92.4" y="131.6" textLength="67.2">services</text>
+<text class="t5" x="310.8" y="131.6">-</text>
+<text class="t5" x="352.8" y="131.6">6</text>
+<text class="t15" x="369.6" y="131.6" textLength="50.4">import</text>
+<text class="t7" x="428.4" y="131.6">(</text>
+<text class="t4" x="126" y="148.6" textLength="33.6">lyra</text>
+<text class="t11" x="176.4" y="148.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="148.6">7</text>
+<text class="t16" x="403.2" y="148.6" textLength="42">"fmt"</text>
+<text class="t4" x="151.2" y="165.6" textLength="42">Repos</text>
+<text class="t5" x="201.6" y="165.6" textLength="92.4">· orbit · 6</text>
+<text class="t26" x="142.8" y="199.6" textLength="75.6">FRONTENDS</text>
+<text class="t5" x="226.8" y="199.6" textLength="25.2">· 1</text>
+<text class="t4" x="159.6" y="216.6" textLength="50.4">aurora</text>
+<text class="t11" x="243.6" y="216.6" textLength="50.4">master</text>
+<text class="t12" x="310.8" y="216.6" textLength="42">clean</text>
+<text class="t5" x="436.8" y="216.6" textLength="25.2">now</text>
+<text class="t5" x="478.8" y="216.6" textLength="33.6">Rust</text>
+<text class="t12" x="579.6" y="216.6" textLength="142.8">aurora (frontend)</text>
+<text class="t26" x="142.8" y="250.6" textLength="67.2">PACKAGES</text>
+<text class="t5" x="218.4" y="250.6" textLength="25.2">· 1</text>
+<text class="t4" x="159.6" y="267.6" textLength="50.4">nebula</text>
+<text class="t11" x="243.6" y="267.6" textLength="50.4">master</text>
+<text class="t12" x="310.8" y="267.6" textLength="42">clean</text>
+<text class="t5" x="436.8" y="267.6" textLength="25.2">now</text>
+<text class="t5" x="478.8" y="267.6" textLength="16.8">Go</text>
+<text class="t12" x="579.6" y="267.6" textLength="218.4">nebula (shared Go package)</text>
+<text class="t7" x="92.4" y="301.6" textLength="25.2">.gi</text>
+<text class="t26" x="142.8" y="301.6" textLength="33.6">ROOT</text>
+<text class="t5" x="184.8" y="301.6" textLength="25.2">· 1</text>
+<text class="t7" x="92.4" y="318.6" textLength="25.2">CLA</text>
+<text class="t4" x="159.6" y="318.6" textLength="50.4">deploy</text>
+<text class="t11" x="243.6" y="318.6" textLength="50.4">master</text>
+<text class="t12" x="310.8" y="318.6" textLength="42">clean</text>
+<text class="t5" x="436.8" y="318.6" textLength="25.2">now</text>
+<text class="t5" x="478.8" y="318.6" textLength="58.8">Compose</text>
+<text class="t12" x="579.6" y="318.6" textLength="478.8">Deployment config for the orbit workspace (docker-compos…</text>
+<text class="t7" x="92.4" y="335.6" textLength="25.2">go.</text>
+<text class="t7" x="92.4" y="352.6" textLength="25.2">TOU</text>
+<text class="t26" x="142.8" y="352.6" textLength="67.2">SERVICES</text>
+<text class="t5" x="218.4" y="352.6" textLength="25.2">· 3</text>
+<text class="t20" x="67.2" y="369.6" textLength="50.4">? help</text>
+<text class="t4" x="159.6" y="369.6" textLength="33.6">lyra</text>
+<text class="t11" x="243.6" y="369.6" textLength="50.4">master</text>
+<text class="t12" x="310.8" y="369.6" textLength="42">clean</text>
+<text class="t5" x="436.8" y="369.6" textLength="25.2">now</text>
+<text class="t5" x="478.8" y="369.6" textLength="16.8">Go</text>
+<text class="t12" x="579.6" y="369.6" textLength="142.8">lyra (Go service)</text>
+<text class="t4" x="159.6" y="386.6" textLength="33.6">nova</text>
+<text class="t11" x="243.6" y="386.6" textLength="50.4">master</text>
+<text class="t18" x="319.2" y="386.6">1</text>
+<text class="t5" x="436.8" y="386.6" textLength="25.2">now</text>
+<text class="t5" x="478.8" y="386.6" textLength="33.6">Rust</text>
+<text class="t12" x="579.6" y="386.6" textLength="159.6">nova (Rust service)</text>
+<text class="t9" x="159.6" y="403.6" textLength="33.6">vega</text>
+<text class="t11" x="243.6" y="403.6" textLength="50.4">master</text>
+<text class="t18" x="319.2" y="403.6">1</text>
+<text class="t5" x="436.8" y="403.6" textLength="25.2">now</text>
+<text class="t5" x="478.8" y="403.6" textLength="16.8">Go</text>
+<text class="t12" x="579.6" y="403.6" textLength="218.4">vega (Go service) · pinned</text>
+<text class="t5" x="134.4" y="437.6">↵</text>
+<text class="t7" x="151.2" y="437.6" textLength="33.6">tree</text>
+<text class="t5" x="201.6" y="437.6">f</text>
+<text class="t7" x="218.4" y="437.6" textLength="33.6">find</text>
+<text class="t5" x="268.8" y="437.6">g</text>
+<text class="t7" x="285.6" y="437.6" textLength="25.2">git</text>
+<text class="t5" x="327.6" y="437.6">i</text>
+<text class="t7" x="344.4" y="437.6" textLength="33.6">info</text>
+<text class="t5" x="394.8" y="437.6">q</text>
+<text class="t7" x="411.6" y="437.6" textLength="42">close</text>
+<text class="t5" x="344.4" y="454.6" textLength="16.8">25</text>
+<text class="t11" x="369.6" y="454.6" textLength="16.8">//</text>
+<text class="t21" x="394.8" y="454.6" textLength="33.6">TODO</text>
+<text class="t22" x="428.4" y="454.6">:</text>
+<text class="t23" x="445.2" y="454.6" textLength="193.2">rate-limit this handler</text>
+<text class="t24" x="8.4" y="590.6" textLength="50.4">NORMAL</text>
+<text class="t4" x="84" y="590.6" textLength="42">Repos</text>
+<text class="t5" x="142.8" y="590.6" textLength="42">orbit</text>
+<use href="#i0" x="25.2" y="12.6" class="t0"/>
+<use href="#i1" x="109.2" y="12.6" class="t1"/>
+<use href="#i2" x="8.4" y="29.6" class="t6"/>
+<use href="#i3" x="58.8" y="29.6" class="t7"/>
+<use href="#i4" x="487.2" y="29.6" class="t8"/>
+<use href="#i5" x="722.4" y="29.6" class="t6"/>
+<use href="#i6" x="8.4" y="46.6" class="t5"/>
+<use href="#i7" x="8.4" y="63.6" class="t5"/>
+<use href="#i8" x="75.6" y="63.6" class="t13"/>
+<use href="#i9" x="8.4" y="80.6" class="t5"/>
+<use href="#i8" x="75.6" y="80.6" class="t13"/>
+<use href="#i10" x="92.4" y="80.6" class="t5"/>
+<use href="#i11" x="8.4" y="97.6" class="t5"/>
+<use href="#i8" x="75.6" y="97.6" class="t13"/>
+<use href="#i12" x="8.4" y="114.6" class="t5"/>
+<use href="#i8" x="75.6" y="114.6" class="t13"/>
+<use href="#i13" x="8.4" y="131.6" class="t5"/>
+<use href="#i14" x="75.6" y="131.6" class="t13"/>
+<use href="#i15" x="8.4" y="148.6" class="t5"/>
+<use href="#i8" x="92.4" y="148.6" class="t13"/>
+<use href="#i10" x="109.2" y="148.6" class="t5"/>
+<use href="#i16" x="8.4" y="165.6" class="t5"/>
+<use href="#i8" x="92.4" y="165.6" class="t13"/>
+<use href="#i10" x="109.2" y="165.6" class="t5"/>
+<use href="#i23" x="134.4" y="165.6" class="t3"/>
+<use href="#i17" x="8.4" y="182.6" class="t5"/>
+<use href="#i14" x="92.4" y="182.6" class="t13"/>
+<use href="#i10" x="109.2" y="182.6" class="t6"/>
+<use href="#i8" x="109.2" y="199.6" class="t13"/>
+<use href="#i18" x="109.2" y="216.6" class="t5"/>
+<use href="#i19" x="109.2" y="233.6" class="t5"/>
+<use href="#i1" x="109.2" y="250.6" class="t5"/>
+<use href="#i1" x="109.2" y="267.6" class="t5"/>
+<use href="#i20" x="109.2" y="284.6" class="t5"/>
+<use href="#i21" x="75.6" y="301.6" class="t5"/>
+<use href="#i18" x="75.6" y="318.6" class="t5"/>
+<use href="#i1" x="75.6" y="335.6" class="t5"/>
+<use href="#i18" x="75.6" y="352.6" class="t5"/>
+<use href="#i4" x="310.8" y="386.6" class="t18"/>
+<use href="#i22" x="142.8" y="403.6" class="t6"/>
+<use href="#i4" x="310.8" y="403.6" class="t18"/>
+<path d="M0,15.5h84" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M84,15.5h109.2" stroke="#0a7aca" stroke-width="1"/>
+<path d="M193.2,15.5h982.8" stroke="#2b2b2b" stroke-width="1"/>
+<rect class="f14" x="126" y="391" width="8.4" height="17"/>
+</g>
+<rect class="key" x="16" y="686" width="58" height="24" rx="5"/><text class="kt" x="45" y="702.5" text-anchor="middle">space</text><rect class="key" x="79" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="91.2" y="702.5" text-anchor="middle">w</text><rect class="key" x="108.4" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="120.6" y="702.5" text-anchor="middle">p</text><text class="cap" x="146.8" y="703">the repos overview: six repos under one manifest, one of them active</text>
+</g>
+<g class="sc k2">
+<g transform="translate(14,48)">
+<rect class="f0" x="-14" y="-14" width="1204" height="640"/>
+<rect class="f1" x="0" y="17" width="42" height="561"/>
+<rect class="f1" x="0" y="595" width="1176" height="17"/>
+<rect class="f1" x="50.4" y="119" width="67.2" height="17"/>
+<rect class="f1" x="50.4" y="17" width="252" height="51"/>
+<rect class="f1" x="50.4" y="85" width="470.4" height="34"/>
+<rect class="f1" x="50.4" y="136" width="470.4" height="119"/>
+<rect class="f1" x="50.4" y="272" width="470.4" height="289"/>
+<rect class="f1" x="50.4" y="68" width="1033.2" height="17"/>
+<rect class="f1" x="50.4" y="561" width="1033.2" height="17"/>
+<rect class="f1" x="67.2" y="578" width="1058.4" height="17"/>
+<rect class="f1" x="109.2" y="255" width="411.6" height="17"/>
+<rect class="f1" x="210" y="0" width="966" height="17"/>
+<rect class="f1" x="512.4" y="119" width="8.4" height="17"/>
+<rect class="f1" x="1075.2" y="85" width="8.4" height="476"/>
+<rect class="f15" x="117.6" y="119" width="394.8" height="17"/>
+<rect class="f2" x="50.4" y="255" width="58.8" height="17"/>
+<rect class="f2" x="369.6" y="34" width="806.4" height="17"/>
+<rect class="f12" x="0" y="578" width="67.2" height="17"/>
+<rect class="f12" x="1125.6" y="578" width="50.4" height="17"/>
+<rect class="f5" x="0" y="0" width="84" height="17"/>
+<rect class="f6" x="45.7" y="17" width="1" height="561"/>
+<rect class="f6" x="62.5" y="136" width="1" height="153"/>
+<rect class="f6" x="79.3" y="136" width="1" height="43"/>
+<rect class="f6" x="79.3" y="144" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="161" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="178" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="187" width="1" height="94"/>
+<rect class="f6" x="96.1" y="195" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="212" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="229" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="246" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="263" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="280" width="4.7" height="1"/>
+<rect class="f6" x="306.1" y="17" width="1" height="51"/>
+<rect class="f7" x="0" y="17" width="2.1" height="17"/>
+<rect class="f8" x="112.9" y="85" width="1" height="476"/>
+<rect class="f8" x="112.9" y="110" width="404.2" height="1"/>
+<rect class="f8" x="294" y="76" width="235.2" height="1"/>
+<rect class="f8" x="504" y="569" width="571.2" height="1"/>
+<rect class="f8" x="516.1" y="76" width="1" height="494"/>
+<rect class="f8" x="621.6" y="76" width="453.6" height="1"/>
+<rect class="f8" x="1078.9" y="85" width="1" height="476"/>
+<path class="s0" d="M113.4,85V80.7A4.2,4.2 0 0 1 117.6,76.5H117.6"/>
+<path class="s0" d="M1075.2,76.5H1075.2A4.2,4.2 0 0 1 1079.4,80.7V85"/>
+<path class="s0" d="M113.4,561V565.3A4.2,4.2 0 0 0 117.6,569.5H117.6"/>
+<path class="s0" d="M1075.2,569.5H1075.2A4.2,4.2 0 0 0 1079.4,565.3V561"/>
+<text class="t2" x="8.4" y="12.6">¹</text>
+<text class="t2" x="42" y="12.6" textLength="33.6">vega</text>
+<text class="t3" x="92.4" y="12.6">¹</text>
+<text class="t4" x="126" y="12.6" textLength="58.8">main.go</text>
+<text class="t5" x="193.2" y="12.6">×</text>
+<text class="t4" x="75.6" y="29.6" textLength="42">orbit</text>
+<text class="t9" x="319.2" y="29.6" textLength="100.8">orbit › vega</text>
+<text class="t10" x="428.4" y="29.6" textLength="50.4">master</text>
+<text class="t8" x="495.6" y="29.6">1</text>
+<text class="t5" x="529.2" y="29.6" textLength="117.6">services/vega/</text>
+<text class="t4" x="646.8" y="29.6" textLength="58.8">main.go</text>
+<text class="t5" x="67.2" y="46.6" textLength="58.8">~/orbit</text>
+<text class="t4" x="352.8" y="46.6">1</text>
+<text class="t11" x="369.6" y="46.6" textLength="680.4">// Command vega is an HTTP greeting service in the orbit workspace. It depends on</text>
+<text class="t14" x="92.4" y="63.6" textLength="84">.workspace</text>
+<text class="t5" x="352.8" y="63.6">2</text>
+<text class="t11" x="369.6" y="63.6" textLength="630">// the shared packages/nebula module (a cross-repo edge the workspace graph</text>
+<text class="t4" x="126" y="80.6" textLength="109.2">Files · orbit</text>
+<text class="t5" x="243.6" y="80.6" textLength="42">· 1/2</text>
+<text class="t4" x="537.6" y="80.6" textLength="75.6">nebula.go</text>
+<text class="t14" x="92.4" y="97.6" textLength="16.8">fr</text>
+<text class="t7" x="134.4" y="97.6" textLength="75.6">nebula.go</text>
+<text class="t11" x="520.8" y="97.6" textLength="554.4">// Package nebula builds greetings. It's the shared package the se</text>
+<text class="t14" x="92.4" y="114.6" textLength="16.8">pa</text>
+<text class="t11" x="520.8" y="114.6" textLength="554.4">// on — `&lt;leader&gt;cwu` would ripple a bump to every dependent repo.</text>
+<text class="t14" x="92.4" y="131.6" textLength="16.8">se</text>
+<text class="t7" x="134.4" y="131.6" textLength="134.4">packages/nebula/</text>
+<text class="t9" x="268.8" y="131.6" textLength="75.6">nebula.go</text>
+<text class="t15" x="520.8" y="131.6" textLength="58.8">package</text>
+<text class="t6" x="588" y="131.6" textLength="50.4">nebula</text>
+<text class="t7" x="134.4" y="148.6" textLength="134.4">packages/nebula/</text>
+<text class="t9" x="268.8" y="148.6" textLength="50.4">nebula</text>
+<text class="t7" x="319.2" y="148.6" textLength="42">_test</text>
+<text class="t9" x="361.2" y="148.6" textLength="25.2">.go</text>
+<text class="t15" x="520.8" y="165.6" textLength="50.4">import</text>
+<text class="t7" x="579.6" y="165.6">(</text>
+<text class="t16" x="554.4" y="182.6" textLength="42">"fmt"</text>
+<text class="t16" x="554.4" y="199.6" textLength="75.6">"strings"</text>
+<text class="t7" x="520.8" y="216.6">)</text>
+<text class="t11" x="520.8" y="250.6" textLength="546">// Greeter builds greetings for a name. Try LSP: `gd` on Greeter,</text>
+<text class="t11" x="520.8" y="267.6" textLength="554.4">// for its methods, the reference lens for uses across the workspa</text>
+<text class="t13" x="520.8" y="284.6" textLength="33.6">type</text>
+<text class="t6" x="562.8" y="284.6" textLength="58.8">Greeter</text>
+<text class="t13" x="630" y="284.6" textLength="50.4">struct</text>
+<text class="t7" x="688.8" y="284.6">{</text>
+<text class="t7" x="92.4" y="301.6" textLength="16.8">.g</text>
+<text class="t19" x="554.4" y="301.6" textLength="33.6">Name</text>
+<text class="t6" x="596.4" y="301.6" textLength="50.4">string</text>
+<text class="t7" x="92.4" y="318.6" textLength="16.8">CL</text>
+<text class="t7" x="520.8" y="318.6">}</text>
+<text class="t7" x="92.4" y="335.6" textLength="16.8">go</text>
+<text class="t7" x="92.4" y="352.6" textLength="16.8">TO</text>
+<text class="t11" x="520.8" y="352.6" textLength="478.8">// New returns a Greeter for name, defaulting to "world".</text>
+<text class="t20" x="67.2" y="369.6" textLength="42">? hel</text>
+<text class="t13" x="520.8" y="369.6" textLength="33.6">func</text>
+<text class="t1" x="562.8" y="369.6" textLength="25.2">New</text>
+<text class="t7" x="588" y="369.6">(</text>
+<text class="t19" x="596.4" y="369.6" textLength="33.6">name</text>
+<text class="t6" x="638.4" y="369.6" textLength="50.4">string</text>
+<text class="t7" x="688.8" y="369.6" textLength="25.2">) *</text>
+<text class="t6" x="714" y="369.6" textLength="58.8">Greeter</text>
+<text class="t7" x="781.2" y="369.6">{</text>
+<text class="t19" x="554.4" y="386.6" textLength="33.6">name</text>
+<text class="t7" x="596.4" y="386.6">=</text>
+<text class="t19" x="613.2" y="386.6" textLength="58.8">strings</text>
+<text class="t7" x="672" y="386.6">.</text>
+<text class="t1" x="680.4" y="386.6" textLength="75.6">TrimSpace</text>
+<text class="t7" x="756" y="386.6">(</text>
+<text class="t19" x="764.4" y="386.6" textLength="33.6">name</text>
+<text class="t7" x="798" y="386.6">)</text>
+<text class="t15" x="554.4" y="403.6" textLength="16.8">if</text>
+<text class="t19" x="579.6" y="403.6" textLength="33.6">name</text>
+<text class="t7" x="621.6" y="403.6" textLength="16.8">==</text>
+<text class="t16" x="646.8" y="403.6" textLength="16.8">""</text>
+<text class="t7" x="672" y="403.6">{</text>
+<text class="t19" x="588" y="420.6" textLength="33.6">name</text>
+<text class="t7" x="630" y="420.6">=</text>
+<text class="t16" x="646.8" y="420.6" textLength="58.8">"world"</text>
+<text class="t7" x="554.4" y="437.6">}</text>
+<text class="t15" x="554.4" y="454.6" textLength="50.4">return</text>
+<text class="t7" x="613.2" y="454.6">&amp;</text>
+<text class="t6" x="621.6" y="454.6" textLength="58.8">Greeter</text>
+<text class="t7" x="680.4" y="454.6">{</text>
+<text class="t19" x="688.8" y="454.6" textLength="33.6">Name</text>
+<text class="t7" x="722.4" y="454.6">:</text>
+<text class="t19" x="739.2" y="454.6" textLength="33.6">name</text>
+<text class="t7" x="772.8" y="454.6">}</text>
+<text class="t7" x="520.8" y="471.6">}</text>
+<text class="t11" x="520.8" y="505.6" textLength="310.8">// Hello returns a friendly greeting.</text>
+<text class="t13" x="520.8" y="522.6" textLength="33.6">func</text>
+<text class="t7" x="562.8" y="522.6">(</text>
+<text class="t19" x="571.2" y="522.6">g</text>
+<text class="t7" x="588" y="522.6">*</text>
+<text class="t6" x="596.4" y="522.6" textLength="58.8">Greeter</text>
+<text class="t7" x="655.2" y="522.6">)</text>
+<text class="t1" x="672" y="522.6" textLength="42">Hello</text>
+<text class="t7" x="714" y="522.6" textLength="16.8">()</text>
+<text class="t6" x="739.2" y="522.6" textLength="50.4">string</text>
+<text class="t7" x="798" y="522.6">{</text>
+<text class="t15" x="554.4" y="539.6" textLength="50.4">return</text>
+<text class="t19" x="613.2" y="539.6" textLength="25.2">fmt</text>
+<text class="t7" x="638.4" y="539.6">.</text>
+<text class="t1" x="646.8" y="539.6" textLength="58.8">Sprintf</text>
+<text class="t7" x="705.6" y="539.6">(</text>
+<text class="t16" x="714" y="539.6" textLength="126">"Hello, %s! 👋"</text>
+<text class="t7" x="840" y="539.6">,</text>
+<text class="t19" x="856.8" y="539.6">g</text>
+<text class="t7" x="865.2" y="539.6">.</text>
+<text class="t19" x="873.6" y="539.6" textLength="33.6">Name</text>
+<text class="t7" x="907.2" y="539.6">)</text>
+<text class="t7" x="520.8" y="556.6">}</text>
+<text class="t5" x="126" y="573.6">↵</text>
+<text class="t7" x="142.8" y="573.6" textLength="33.6">open</text>
+<text class="t5" x="193.2" y="573.6" textLength="42">^n/^p</text>
+<text class="t7" x="243.6" y="573.6" textLength="33.6">move</text>
+<text class="t5" x="294" y="573.6" textLength="42">^f/^b</text>
+<text class="t7" x="344.4" y="573.6" textLength="58.8">preview</text>
+<text class="t5" x="420" y="573.6" textLength="25.2">esc</text>
+<text class="t7" x="453.6" y="573.6" textLength="42">close</text>
+<text class="t24" x="8.4" y="590.6" textLength="50.4">INSERT</text>
+<text class="t4" x="75.6" y="590.6" textLength="75.6">[No Name]</text>
+<text class="t5" x="1075.2" y="590.6" textLength="33.6">100%</text>
+<text class="t24" x="1134" y="590.6" textLength="33.6">1:12</text>
+<use href="#i0" x="25.2" y="12.6" class="t0"/>
+<use href="#i1" x="109.2" y="12.6" class="t1"/>
+<use href="#i2" x="8.4" y="29.6" class="t6"/>
+<use href="#i3" x="58.8" y="29.6" class="t7"/>
+<use href="#i4" x="487.2" y="29.6" class="t8"/>
+<use href="#i5" x="722.4" y="29.6" class="t6"/>
+<use href="#i6" x="8.4" y="46.6" class="t5"/>
+<use href="#i7" x="8.4" y="63.6" class="t5"/>
+<use href="#i8" x="75.6" y="63.6" class="t13"/>
+<use href="#i9" x="8.4" y="80.6" class="t5"/>
+<use href="#i8" x="75.6" y="80.6" class="t13"/>
+<use href="#i10" x="92.4" y="80.6" class="t5"/>
+<use href="#i11" x="8.4" y="97.6" class="t5"/>
+<use href="#i8" x="75.6" y="97.6" class="t13"/>
+<use href="#i24" x="117.6" y="97.6" class="t10"/>
+<use href="#i12" x="8.4" y="114.6" class="t5"/>
+<use href="#i8" x="75.6" y="114.6" class="t13"/>
+<use href="#i13" x="8.4" y="131.6" class="t5"/>
+<use href="#i14" x="75.6" y="131.6" class="t13"/>
+<use href="#i1" x="117.6" y="131.6" class="t1"/>
+<use href="#i15" x="8.4" y="148.6" class="t5"/>
+<use href="#i8" x="92.4" y="148.6" class="t13"/>
+<use href="#i1" x="117.6" y="148.6" class="t1"/>
+<use href="#i16" x="8.4" y="165.6" class="t5"/>
+<use href="#i8" x="92.4" y="165.6" class="t13"/>
+<use href="#i17" x="8.4" y="182.6" class="t5"/>
+<use href="#i14" x="92.4" y="182.6" class="t13"/>
+<use href="#i21" x="75.6" y="301.6" class="t5"/>
+<use href="#i18" x="75.6" y="318.6" class="t5"/>
+<use href="#i1" x="75.6" y="335.6" class="t5"/>
+<use href="#i18" x="75.6" y="352.6" class="t5"/>
+<path d="M0,15.5h84" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M84,15.5h109.2" stroke="#0a7aca" stroke-width="1"/>
+<path d="M193.2,15.5h982.8" stroke="#2b2b2b" stroke-width="1"/>
+<rect class="f16" x="210" y="86" width="2" height="15"/>
+</g>
+<rect class="key" x="16" y="686" width="58" height="24" rx="5"/><text class="kt" x="45" y="702.5" text-anchor="middle">space</text><rect class="key" x="79" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="91.2" y="702.5" text-anchor="middle">f</text><rect class="key" x="108.4" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="120.6" y="702.5" text-anchor="middle">f</text><text class="cap" x="146.8" y="703">find files across every repo, with a preview</text>
+</g>
+<g class="sc k3">
+<g transform="translate(14,48)">
+<rect class="f0" x="-14" y="-14" width="1204" height="640"/>
+<rect class="f1" x="0" y="17" width="42" height="561"/>
+<rect class="f1" x="0" y="595" width="1176" height="17"/>
+<rect class="f1" x="50.4" y="17" width="252" height="238"/>
+<rect class="f1" x="50.4" y="272" width="252" height="306"/>
+<rect class="f1" x="67.2" y="578" width="1050" height="17"/>
+<rect class="f1" x="210" y="0" width="966" height="17"/>
+<rect class="f13" x="596.4" y="323" width="8.4" height="17"/>
+<rect class="f13" x="596.4" y="391" width="8.4" height="17"/>
+<rect class="f13" x="596.4" y="306" width="562.8" height="17"/>
+<rect class="f13" x="596.4" y="340" width="562.8" height="51"/>
+<rect class="f13" x="596.4" y="408" width="562.8" height="17"/>
+<rect class="f13" x="688.8" y="391" width="470.4" height="17"/>
+<rect class="f13" x="1150.8" y="323" width="8.4" height="17"/>
+<rect class="f15" x="596.4" y="289" width="25.2" height="17"/>
+<rect class="f2" x="50.4" y="255" width="252" height="17"/>
+<rect class="f2" x="369.6" y="289" width="226.8" height="17"/>
+<rect class="f2" x="621.6" y="289" width="554.4" height="17"/>
+<rect class="f17" x="604.8" y="391" width="84" height="17"/>
+<rect class="f17" x="604.8" y="323" width="546" height="17"/>
+<rect class="f3" x="386.4" y="442" width="50.4" height="17"/>
+<rect class="f4" x="0" y="578" width="67.2" height="17"/>
+<rect class="f4" x="1117.2" y="578" width="58.8" height="17"/>
+<rect class="f5" x="0" y="0" width="84" height="17"/>
+<rect class="f6" x="45.7" y="17" width="1" height="561"/>
+<rect class="f6" x="62.5" y="136" width="1" height="153"/>
+<rect class="f6" x="79.3" y="136" width="1" height="43"/>
+<rect class="f6" x="79.3" y="144" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="161" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="178" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="187" width="1" height="94"/>
+<rect class="f6" x="96.1" y="195" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="212" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="229" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="246" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="263" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="280" width="4.7" height="1"/>
+<rect class="f6" x="306.1" y="17" width="1" height="561"/>
+<rect class="f7" x="0" y="17" width="2.1" height="17"/>
+<rect class="f8" x="373.3" y="136" width="1" height="68"/>
+<rect class="f8" x="373.3" y="357" width="1" height="51"/>
+<rect class="f8" x="600.1" y="323" width="1" height="85"/>
+<rect class="f8" x="604.8" y="314" width="546" height="1"/>
+<rect class="f8" x="604.8" y="416" width="546" height="1"/>
+<rect class="f8" x="1154.5" y="323" width="1" height="85"/>
+<rect class="f9" x="314.5" y="136" width="1" height="85"/>
+<rect class="f9" x="314.5" y="272" width="1" height="51"/>
+<rect class="f9" x="314.5" y="357" width="1" height="68"/>
+<rect class="f9" x="373.3" y="272" width="1" height="34"/>
+<rect class="f10" x="319.2" y="425" width="2.1" height="17"/>
+<rect class="f16" x="604.8" y="348" width="546" height="1"/>
+<rect class="f16" x="604.8" y="382" width="546" height="1"/>
+<rect class="f11" x="319.2" y="374" width="2.1" height="17"/>
+<path class="s0" d="M600.6,323V318.7A4.2,4.2 0 0 1 604.8,314.5H604.8"/>
+<path class="s0" d="M1150.8,314.5H1150.8A4.2,4.2 0 0 1 1155,318.7V323"/>
+<path class="s0" d="M600.6,408V412.3A4.2,4.2 0 0 0 604.8,416.5H604.8"/>
+<path class="s0" d="M1150.8,416.5H1150.8A4.2,4.2 0 0 0 1155,412.3V408"/>
+<text class="t2" x="8.4" y="12.6">¹</text>
+<text class="t2" x="42" y="12.6" textLength="33.6">vega</text>
+<text class="t3" x="92.4" y="12.6">¹</text>
+<text class="t4" x="126" y="12.6" textLength="58.8">main.go</text>
+<text class="t5" x="193.2" y="12.6">×</text>
+<text class="t4" x="75.6" y="29.6" textLength="42">orbit</text>
+<text class="t9" x="319.2" y="29.6" textLength="100.8">orbit › vega</text>
+<text class="t10" x="428.4" y="29.6" textLength="50.4">master</text>
+<text class="t8" x="495.6" y="29.6">1</text>
+<text class="t5" x="529.2" y="29.6" textLength="117.6">services/vega/</text>
+<text class="t4" x="646.8" y="29.6" textLength="58.8">main.go</text>
+<text class="t5" x="1108.8" y="29.6" textLength="58.8">handler</text>
+<text class="t5" x="67.2" y="46.6" textLength="58.8">~/orbit</text>
+<text class="t5" x="352.8" y="46.6">1</text>
+<text class="t11" x="369.6" y="46.6" textLength="680.4">// Command vega is an HTTP greeting service in the orbit workspace. It depends on</text>
+<text class="t14" x="92.4" y="63.6" textLength="84">.workspace</text>
+<text class="t5" x="352.8" y="63.6">2</text>
+<text class="t11" x="369.6" y="63.6" textLength="630">// the shared packages/nebula module (a cross-repo edge the workspace graph</text>
+<text class="t4" x="109.2" y="80.6" textLength="50.4">deploy</text>
+<text class="t11" x="176.4" y="80.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="80.6">3</text>
+<text class="t11" x="369.6" y="80.6" textLength="134.4">// knows about).</text>
+<text class="t14" x="92.4" y="97.6" textLength="75.6">frontends</text>
+<text class="t5" x="352.8" y="97.6">4</text>
+<text class="t15" x="369.6" y="97.6" textLength="58.8">package</text>
+<text class="t6" x="436.8" y="97.6" textLength="33.6">main</text>
+<text class="t14" x="92.4" y="114.6" textLength="67.2">packages</text>
+<text class="t5" x="352.8" y="114.6">5</text>
+<text class="t14" x="92.4" y="131.6" textLength="67.2">services</text>
+<text class="t5" x="310.8" y="131.6">-</text>
+<text class="t5" x="352.8" y="131.6">6</text>
+<text class="t15" x="369.6" y="131.6" textLength="50.4">import</text>
+<text class="t7" x="428.4" y="131.6">(</text>
+<text class="t4" x="126" y="148.6" textLength="33.6">lyra</text>
+<text class="t11" x="176.4" y="148.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="148.6">7</text>
+<text class="t16" x="403.2" y="148.6" textLength="42">"fmt"</text>
+<text class="t17" x="126" y="165.6" textLength="33.6">nova</text>
+<text class="t11" x="176.4" y="165.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="165.6">1</text>
+<text class="t5" x="352.8" y="165.6">8</text>
+<text class="t16" x="403.2" y="165.6" textLength="84">"net/http"</text>
+<text class="t9" x="126" y="182.6" textLength="33.6">vega</text>
+<text class="t11" x="176.4" y="182.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="182.6">1</text>
+<text class="t5" x="352.8" y="182.6">9</text>
+<text class="t14" x="126" y="199.6" textLength="134.4">.claude/commands</text>
+<text class="t5" x="344.4" y="199.6" textLength="16.8">10</text>
+<text class="t16" x="403.2" y="199.6" textLength="117.6">"orbit/nebula"</text>
+<text class="t7" x="126" y="216.6" textLength="75.6">CLAUDE.md</text>
+<text class="t5" x="344.4" y="216.6" textLength="16.8">11</text>
+<text class="t7" x="369.6" y="216.6">)</text>
+<text class="t7" x="126" y="233.6" textLength="50.4">go.mod</text>
+<text class="t5" x="344.4" y="233.6" textLength="16.8">12</text>
+<text class="t7" x="126" y="250.6" textLength="126">handler_test.go</text>
+<text class="t5" x="344.4" y="250.6" textLength="16.8">13</text>
+<text class="t11" x="369.6" y="250.6" textLength="596.4">// handler greets the ?name= query param via the shared nebula package.</text>
+<text class="t18" x="126" y="267.6" textLength="58.8">main.go</text>
+<text class="t5" x="310.8" y="267.6">-</text>
+<text class="t5" x="344.4" y="267.6" textLength="16.8">14</text>
+<text class="t13" x="369.6" y="267.6" textLength="33.6">func</text>
+<text class="t1" x="411.6" y="267.6" textLength="58.8">handler</text>
+<text class="t7" x="470.4" y="267.6">(</text>
+<text class="t19" x="478.8" y="267.6">w</text>
+<text class="t6" x="495.6" y="267.6" textLength="33.6">http</text>
+<text class="t7" x="529.2" y="267.6">.</text>
+<text class="t6" x="537.6" y="267.6" textLength="117.6">ResponseWriter</text>
+<text class="t7" x="655.2" y="267.6">,</text>
+<text class="t19" x="672" y="267.6">r</text>
+<text class="t7" x="688.8" y="267.6">*</text>
+<text class="t6" x="697.2" y="267.6" textLength="33.6">http</text>
+<text class="t7" x="730.8" y="267.6">.</text>
+<text class="t6" x="739.2" y="267.6" textLength="58.8">Request</text>
+<text class="t7" x="798" y="267.6" textLength="25.2">) {</text>
+<text class="t7" x="126" y="284.6" textLength="84">tasks.json</text>
+<text class="t5" x="344.4" y="284.6" textLength="16.8">15</text>
+<text class="t19" x="403.2" y="284.6" textLength="33.6">name</text>
+<text class="t7" x="445.2" y="284.6" textLength="16.8">:=</text>
+<text class="t19" x="470.4" y="284.6">r</text>
+<text class="t7" x="478.8" y="284.6">.</text>
+<text class="t19" x="487.2" y="284.6" textLength="25.2">URL</text>
+<text class="t7" x="512.4" y="284.6">.</text>
+<text class="t1" x="520.8" y="284.6" textLength="42">Query</text>
+<text class="t7" x="562.8" y="284.6" textLength="25.2">().</text>
+<text class="t1" x="588" y="284.6" textLength="25.2">Get</text>
+<text class="t7" x="613.2" y="284.6">(</text>
+<text class="t16" x="621.6" y="284.6" textLength="50.4">"name"</text>
+<text class="t7" x="672" y="284.6">)</text>
+<text class="t7" x="92.4" y="301.6" textLength="84">.gitignore</text>
+<text class="t4" x="344.4" y="301.6" textLength="16.8">16</text>
+<text class="t19" x="403.2" y="301.6" textLength="25.2">fmt</text>
+<text class="t7" x="428.4" y="301.6">.</text>
+<text class="t1" x="436.8" y="301.6" textLength="67.2">Fprintln</text>
+<text class="t7" x="504" y="301.6">(</text>
+<text class="t19" x="512.4" y="301.6">w</text>
+<text class="t7" x="520.8" y="301.6">,</text>
+<text class="t19" x="537.6" y="301.6" textLength="50.4">nebula</text>
+<text class="t7" x="588" y="301.6">.</text>
+<text class="t1" x="596.4" y="301.6" textLength="25.2">New</text>
+<text class="t7" x="621.6" y="301.6">(</text>
+<text class="t19" x="630" y="301.6" textLength="33.6">name</text>
+<text class="t7" x="663.6" y="301.6" textLength="16.8">).</text>
+<text class="t1" x="680.4" y="301.6" textLength="42">Hello</text>
+<text class="t7" x="722.4" y="301.6" textLength="25.2">())</text>
+<text class="t12" x="764.4" y="301.6" textLength="378">workspace, 04 Dec 2026 · demo: initial commit</text>
+<text class="t7" x="92.4" y="318.6" textLength="75.6">CLAUDE.md</text>
+<text class="t5" x="344.4" y="318.6" textLength="16.8">17</text>
+<text class="t7" x="369.6" y="318.6">}</text>
+<text class="t7" x="92.4" y="335.6" textLength="58.8">go.work</text>
+<text class="t5" x="344.4" y="335.6" textLength="16.8">18</text>
+<text class="t13" x="604.8" y="335.6" textLength="33.6">func</text>
+<text class="t1" x="646.8" y="335.6" textLength="50.4">nebula</text>
+<text class="t7" x="697.2" y="335.6">.</text>
+<text class="t19" x="705.6" y="335.6" textLength="25.2">New</text>
+<text class="t7" x="730.8" y="335.6">(</text>
+<text class="t19" x="739.2" y="335.6" textLength="33.6">name</text>
+<text class="t6" x="781.2" y="335.6" textLength="50.4">string</text>
+<text class="t7" x="831.6" y="335.6" textLength="25.2">) *</text>
+<text class="t6" x="856.8" y="335.6" textLength="50.4">nebula</text>
+<text class="t7" x="907.2" y="335.6">.</text>
+<text class="t6" x="915.6" y="335.6" textLength="58.8">Greeter</text>
+<text class="t7" x="92.4" y="352.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="310.8" y="352.6">-</text>
+<text class="t5" x="344.4" y="352.6" textLength="16.8">19</text>
+<text class="t13" x="369.6" y="352.6" textLength="33.6">func</text>
+<text class="t1" x="411.6" y="352.6" textLength="33.6">main</text>
+<text class="t7" x="445.2" y="352.6" textLength="33.6">() {</text>
+<text class="t20" x="67.2" y="369.6" textLength="50.4">? help</text>
+<text class="t5" x="344.4" y="369.6" textLength="16.8">20</text>
+<text class="t19" x="403.2" y="369.6" textLength="33.6">http</text>
+<text class="t7" x="436.8" y="369.6">.</text>
+<text class="t1" x="445.2" y="369.6" textLength="84">HandleFunc</text>
+<text class="t7" x="529.2" y="369.6">(</text>
+<text class="t16" x="537.6" y="369.6" textLength="25.2">"/"</text>
+<text class="t7" x="562.8" y="369.6">,</text>
+<text class="t19" x="579.6" y="369.6" textLength="16.8">ha</text>
+<text class="t7" x="604.8" y="369.6" textLength="453.6">New returns a Greeter for name, defaulting to "world".</text>
+<text class="t5" x="344.4" y="386.6" textLength="16.8">21</text>
+<text class="t19" x="403.2" y="386.6" textLength="25.2">fmt</text>
+<text class="t7" x="428.4" y="386.6">.</text>
+<text class="t1" x="436.8" y="386.6" textLength="58.8">Println</text>
+<text class="t7" x="495.6" y="386.6">(</text>
+<text class="t16" x="504" y="386.6" textLength="92.4">"vega: list</text>
+<text class="t5" x="344.4" y="403.6" textLength="16.8">22</text>
+<text class="t19" x="403.2" y="403.6">_</text>
+<text class="t7" x="420" y="403.6">=</text>
+<text class="t19" x="436.8" y="403.6" textLength="33.6">http</text>
+<text class="t7" x="470.4" y="403.6">.</text>
+<text class="t1" x="478.8" y="403.6" textLength="117.6">ListenAndServe</text>
+<text class="t15" x="604.8" y="403.6" textLength="84">nebula.New</text>
+<text class="t6" x="697.2" y="403.6" textLength="109.2">on pkg.go.dev</text>
+<text class="t5" x="344.4" y="420.6" textLength="16.8">23</text>
+<text class="t7" x="369.6" y="420.6">}</text>
+<text class="t5" x="344.4" y="437.6" textLength="16.8">24</text>
+<text class="t5" x="344.4" y="454.6" textLength="16.8">25</text>
+<text class="t11" x="369.6" y="454.6" textLength="16.8">//</text>
+<text class="t21" x="394.8" y="454.6" textLength="33.6">TODO</text>
+<text class="t22" x="428.4" y="454.6">:</text>
+<text class="t23" x="445.2" y="454.6" textLength="193.2">rate-limit this handler</text>
+<text class="t24" x="8.4" y="590.6" textLength="50.4">NORMAL</text>
+<text class="t18" x="84" y="590.6" textLength="50.4">master</text>
+<text class="t4" x="151.2" y="590.6" textLength="58.8">main.go</text>
+<text class="t5" x="966" y="590.6" textLength="16.8">go</text>
+<text class="t6" x="1016.4" y="590.6" textLength="42">gopls</text>
+<text class="t5" x="1075.2" y="590.6" textLength="25.2">64%</text>
+<text class="t24" x="1125.6" y="590.6" textLength="42">16:28</text>
+<use href="#i0" x="25.2" y="12.6" class="t0"/>
+<use href="#i1" x="109.2" y="12.6" class="t1"/>
+<use href="#i2" x="8.4" y="29.6" class="t6"/>
+<use href="#i3" x="58.8" y="29.6" class="t7"/>
+<use href="#i4" x="487.2" y="29.6" class="t8"/>
+<use href="#i5" x="722.4" y="29.6" class="t6"/>
+<use href="#i5" x="1092" y="29.6" class="t5"/>
+<use href="#i6" x="8.4" y="46.6" class="t5"/>
+<use href="#i7" x="8.4" y="63.6" class="t5"/>
+<use href="#i8" x="75.6" y="63.6" class="t13"/>
+<use href="#i9" x="8.4" y="80.6" class="t5"/>
+<use href="#i8" x="75.6" y="80.6" class="t13"/>
+<use href="#i10" x="92.4" y="80.6" class="t5"/>
+<use href="#i11" x="8.4" y="97.6" class="t5"/>
+<use href="#i8" x="75.6" y="97.6" class="t13"/>
+<use href="#i12" x="8.4" y="114.6" class="t5"/>
+<use href="#i8" x="75.6" y="114.6" class="t13"/>
+<use href="#i13" x="8.4" y="131.6" class="t5"/>
+<use href="#i14" x="75.6" y="131.6" class="t13"/>
+<use href="#i15" x="8.4" y="148.6" class="t5"/>
+<use href="#i8" x="92.4" y="148.6" class="t13"/>
+<use href="#i10" x="109.2" y="148.6" class="t5"/>
+<use href="#i16" x="8.4" y="165.6" class="t5"/>
+<use href="#i8" x="92.4" y="165.6" class="t13"/>
+<use href="#i10" x="109.2" y="165.6" class="t5"/>
+<use href="#i4" x="235.2" y="165.6" class="t10"/>
+<use href="#i17" x="8.4" y="182.6" class="t5"/>
+<use href="#i14" x="92.4" y="182.6" class="t13"/>
+<use href="#i10" x="109.2" y="182.6" class="t6"/>
+<use href="#i4" x="235.2" y="182.6" class="t10"/>
+<use href="#i8" x="109.2" y="199.6" class="t13"/>
+<use href="#i18" x="109.2" y="216.6" class="t5"/>
+<use href="#i19" x="109.2" y="233.6" class="t5"/>
+<use href="#i1" x="109.2" y="250.6" class="t5"/>
+<use href="#i1" x="109.2" y="267.6" class="t5"/>
+<use href="#i20" x="109.2" y="284.6" class="t5"/>
+<use href="#i21" x="75.6" y="301.6" class="t5"/>
+<use href="#i18" x="75.6" y="318.6" class="t5"/>
+<use href="#i1" x="75.6" y="335.6" class="t5"/>
+<use href="#i18" x="75.6" y="352.6" class="t5"/>
+<use href="#i22" x="999.6" y="590.6" class="t6"/>
+<path d="M0,15.5h84" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M84,15.5h109.2" stroke="#0a7aca" stroke-width="1"/>
+<path d="M193.2,15.5h982.8" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M596.4,304.5h25.2" stroke="#dcdcaa" stroke-width="1"/>
+<path d="M604.8,406.5h84" stroke="#c586c0" stroke-width="1"/>
+<path d="M688.8,406.5h117.6" stroke="#4ec9b0" stroke-width="1"/>
+<rect class="f18" x="596.4" y="289" width="8.4" height="17"/>
+<text class="t27" x="596.4" y="301.6">N</text>
+</g>
+<rect class="key" x="16" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="28.2" y="702.5" text-anchor="middle">K</text><text class="cap" x="54.4" y="703">gopls across repos: these docs come from the shared nebula package</text>
+</g>
+<g class="sc k4">
+<g transform="translate(14,48)">
+<rect class="f0" x="-14" y="-14" width="1204" height="640"/>
+<rect class="f1" x="0" y="17" width="42" height="561"/>
+<rect class="f1" x="0" y="595" width="1176" height="17"/>
+<rect class="f1" x="50.4" y="17" width="252" height="238"/>
+<rect class="f1" x="50.4" y="272" width="252" height="306"/>
+<rect class="f1" x="67.2" y="578" width="1058.4" height="17"/>
+<rect class="f1" x="84" y="0" width="126" height="17"/>
+<rect class="f1" x="453.6" y="0" width="722.4" height="17"/>
+<rect class="f15" x="411.6" y="323" width="25.2" height="17"/>
+<rect class="f2" x="50.4" y="255" width="252" height="17"/>
+<rect class="f2" x="369.6" y="323" width="42" height="17"/>
+<rect class="f2" x="436.8" y="323" width="739.2" height="17"/>
+<rect class="f4" x="0" y="578" width="67.2" height="17"/>
+<rect class="f4" x="1125.6" y="578" width="50.4" height="17"/>
+<rect class="f5" x="0" y="0" width="84" height="17"/>
+<rect class="f19" x="210" y="0" width="100.8" height="17"/>
+<rect class="f6" x="45.7" y="17" width="1" height="561"/>
+<rect class="f6" x="62.5" y="136" width="1" height="153"/>
+<rect class="f6" x="79.3" y="136" width="1" height="43"/>
+<rect class="f6" x="79.3" y="144" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="161" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="178" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="187" width="1" height="94"/>
+<rect class="f6" x="96.1" y="195" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="212" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="229" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="246" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="263" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="280" width="4.7" height="1"/>
+<rect class="f6" x="306.1" y="17" width="1" height="561"/>
+<rect class="f7" x="0" y="17" width="2.1" height="17"/>
+<rect class="f8" x="373.3" y="119" width="1" height="34"/>
+<rect class="f8" x="373.3" y="238" width="1" height="17"/>
+<rect class="f8" x="373.3" y="493" width="1" height="17"/>
+<rect class="f8" x="406.9" y="374" width="1" height="17"/>
+<rect class="f9" x="314.5" y="119" width="1" height="51"/>
+<rect class="f9" x="314.5" y="238" width="1" height="34"/>
+<rect class="f9" x="314.5" y="340" width="1" height="17"/>
+<rect class="f9" x="314.5" y="408" width="1" height="34"/>
+<rect class="f9" x="314.5" y="493" width="1" height="34"/>
+<rect class="f9" x="373.3" y="340" width="1" height="85"/>
+<text class="t2" x="8.4" y="12.6">¹</text>
+<text class="t2" x="42" y="12.6" textLength="33.6">vega</text>
+<text class="t12" x="92.4" y="12.6">¹</text>
+<text class="t28" x="126" y="12.6" textLength="58.8">main.go</text>
+<text class="t12" x="193.2" y="12.6">×</text>
+<text class="t2" x="218.4" y="12.6">²</text>
+<text class="t2" x="252" y="12.6" textLength="50.4">nebula</text>
+<text class="t3" x="319.2" y="12.6">¹</text>
+<text class="t4" x="352.8" y="12.6" textLength="75.6">nebula.go</text>
+<text class="t5" x="436.8" y="12.6">×</text>
+<text class="t4" x="75.6" y="29.6" textLength="42">orbit</text>
+<text class="t9" x="319.2" y="29.6" textLength="117.6">orbit › nebula</text>
+<text class="t10" x="445.2" y="29.6" textLength="50.4">master</text>
+<text class="t5" x="520.8" y="29.6" textLength="134.4">packages/nebula/</text>
+<text class="t4" x="655.2" y="29.6" textLength="75.6">nebula.go</text>
+<text class="t5" x="1142.4" y="29.6" textLength="25.2">New</text>
+<text class="t5" x="67.2" y="46.6" textLength="58.8">~/orbit</text>
+<text class="t5" x="352.8" y="46.6">1</text>
+<text class="t11" x="369.6" y="46.6" textLength="663.6">// Package nebula builds greetings. It's the shared package the services depend</text>
+<text class="t14" x="92.4" y="63.6" textLength="84">.workspace</text>
+<text class="t5" x="352.8" y="63.6">2</text>
+<text class="t11" x="369.6" y="63.6" textLength="554.4">// on — `&lt;leader&gt;cwu` would ripple a bump to every dependent repo.</text>
+<text class="t4" x="109.2" y="80.6" textLength="50.4">deploy</text>
+<text class="t11" x="176.4" y="80.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="80.6">3</text>
+<text class="t15" x="369.6" y="80.6" textLength="58.8">package</text>
+<text class="t6" x="436.8" y="80.6" textLength="50.4">nebula</text>
+<text class="t14" x="92.4" y="97.6" textLength="75.6">frontends</text>
+<text class="t5" x="352.8" y="97.6">4</text>
+<text class="t14" x="92.4" y="114.6" textLength="67.2">packages</text>
+<text class="t5" x="310.8" y="114.6">-</text>
+<text class="t5" x="352.8" y="114.6">5</text>
+<text class="t15" x="369.6" y="114.6" textLength="50.4">import</text>
+<text class="t7" x="428.4" y="114.6">(</text>
+<text class="t14" x="92.4" y="131.6" textLength="67.2">services</text>
+<text class="t5" x="352.8" y="131.6">6</text>
+<text class="t16" x="403.2" y="131.6" textLength="42">"fmt"</text>
+<text class="t4" x="126" y="148.6" textLength="33.6">lyra</text>
+<text class="t11" x="176.4" y="148.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="148.6">7</text>
+<text class="t16" x="403.2" y="148.6" textLength="75.6">"strings"</text>
+<text class="t17" x="126" y="165.6" textLength="33.6">nova</text>
+<text class="t11" x="176.4" y="165.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="165.6">1</text>
+<text class="t5" x="352.8" y="165.6">8</text>
+<text class="t7" x="369.6" y="165.6">)</text>
+<text class="t17" x="126" y="182.6" textLength="33.6">vega</text>
+<text class="t11" x="176.4" y="182.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="182.6">1</text>
+<text class="t5" x="352.8" y="182.6">9</text>
+<text class="t14" x="126" y="199.6" textLength="134.4">.claude/commands</text>
+<text class="t5" x="344.4" y="199.6" textLength="16.8">10</text>
+<text class="t11" x="369.6" y="199.6" textLength="655.2">// Greeter builds greetings for a name. Try LSP: `gd` on Greeter, `&lt;leader&gt;lm`</text>
+<text class="t7" x="126" y="216.6" textLength="75.6">CLAUDE.md</text>
+<text class="t5" x="344.4" y="216.6" textLength="16.8">11</text>
+<text class="t11" x="369.6" y="216.6" textLength="579.6">// for its methods, the reference lens for uses across the workspace.</text>
+<text class="t7" x="126" y="233.6" textLength="50.4">go.mod</text>
+<text class="t5" x="310.8" y="233.6">-</text>
+<text class="t5" x="344.4" y="233.6" textLength="16.8">12</text>
+<text class="t13" x="369.6" y="233.6" textLength="33.6">type</text>
+<text class="t6" x="411.6" y="233.6" textLength="58.8">Greeter</text>
+<text class="t13" x="478.8" y="233.6" textLength="50.4">struct</text>
+<text class="t7" x="537.6" y="233.6">{</text>
+<text class="t7" x="126" y="250.6" textLength="126">handler_test.go</text>
+<text class="t5" x="344.4" y="250.6" textLength="16.8">13</text>
+<text class="t19" x="403.2" y="250.6" textLength="33.6">Name</text>
+<text class="t6" x="445.2" y="250.6" textLength="50.4">string</text>
+<text class="t18" x="126" y="267.6" textLength="58.8">main.go</text>
+<text class="t5" x="344.4" y="267.6" textLength="16.8">14</text>
+<text class="t7" x="369.6" y="267.6">}</text>
+<text class="t7" x="126" y="284.6" textLength="84">tasks.json</text>
+<text class="t5" x="344.4" y="284.6" textLength="16.8">15</text>
+<text class="t7" x="92.4" y="301.6" textLength="84">.gitignore</text>
+<text class="t5" x="344.4" y="301.6" textLength="16.8">16</text>
+<text class="t11" x="369.6" y="301.6" textLength="478.8">// New returns a Greeter for name, defaulting to "world".</text>
+<text class="t7" x="92.4" y="318.6" textLength="75.6">CLAUDE.md</text>
+<text class="t11" x="369.6" y="318.6" textLength="176.4">┊ function · 4 usages</text>
+<text class="t7" x="92.4" y="335.6" textLength="58.8">go.work</text>
+<text class="t5" x="310.8" y="335.6">-</text>
+<text class="t4" x="344.4" y="335.6" textLength="16.8">17</text>
+<text class="t13" x="369.6" y="335.6" textLength="33.6">func</text>
+<text class="t1" x="411.6" y="335.6" textLength="25.2">New</text>
+<text class="t7" x="436.8" y="335.6">(</text>
+<text class="t19" x="445.2" y="335.6" textLength="33.6">name</text>
+<text class="t6" x="487.2" y="335.6" textLength="50.4">string</text>
+<text class="t7" x="537.6" y="335.6" textLength="25.2">) *</text>
+<text class="t6" x="562.8" y="335.6" textLength="58.8">Greeter</text>
+<text class="t7" x="630" y="335.6">{</text>
+<text class="t12" x="655.2" y="335.6" textLength="378">workspace, 04 Dec 2026 · demo: initial commit</text>
+<text class="t7" x="92.4" y="352.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="344.4" y="352.6" textLength="16.8">18</text>
+<text class="t19" x="403.2" y="352.6" textLength="33.6">name</text>
+<text class="t7" x="445.2" y="352.6">=</text>
+<text class="t19" x="462" y="352.6" textLength="58.8">strings</text>
+<text class="t7" x="520.8" y="352.6">.</text>
+<text class="t1" x="529.2" y="352.6" textLength="75.6">TrimSpace</text>
+<text class="t7" x="604.8" y="352.6">(</text>
+<text class="t19" x="613.2" y="352.6" textLength="33.6">name</text>
+<text class="t7" x="646.8" y="352.6">)</text>
+<text class="t20" x="67.2" y="369.6" textLength="50.4">? help</text>
+<text class="t5" x="310.8" y="369.6">-</text>
+<text class="t5" x="344.4" y="369.6" textLength="16.8">19</text>
+<text class="t15" x="403.2" y="369.6" textLength="16.8">if</text>
+<text class="t19" x="428.4" y="369.6" textLength="33.6">name</text>
+<text class="t7" x="470.4" y="369.6" textLength="16.8">==</text>
+<text class="t16" x="495.6" y="369.6" textLength="16.8">""</text>
+<text class="t7" x="520.8" y="369.6">{</text>
+<text class="t5" x="310.8" y="386.6">2</text>
+<text class="t5" x="344.4" y="386.6" textLength="16.8">20</text>
+<text class="t19" x="436.8" y="386.6" textLength="33.6">name</text>
+<text class="t7" x="478.8" y="386.6">=</text>
+<text class="t16" x="495.6" y="386.6" textLength="58.8">"world"</text>
+<text class="t5" x="310.8" y="403.6">2</text>
+<text class="t5" x="344.4" y="403.6" textLength="16.8">21</text>
+<text class="t7" x="403.2" y="403.6">}</text>
+<text class="t5" x="344.4" y="420.6" textLength="16.8">22</text>
+<text class="t15" x="403.2" y="420.6" textLength="50.4">return</text>
+<text class="t7" x="462" y="420.6">&amp;</text>
+<text class="t6" x="470.4" y="420.6" textLength="58.8">Greeter</text>
+<text class="t7" x="529.2" y="420.6">{</text>
+<text class="t19" x="537.6" y="420.6" textLength="33.6">Name</text>
+<text class="t7" x="571.2" y="420.6">:</text>
+<text class="t19" x="588" y="420.6" textLength="33.6">name</text>
+<text class="t7" x="621.6" y="420.6">}</text>
+<text class="t5" x="344.4" y="437.6" textLength="16.8">23</text>
+<text class="t7" x="369.6" y="437.6">}</text>
+<text class="t5" x="344.4" y="454.6" textLength="16.8">24</text>
+<text class="t5" x="344.4" y="471.6" textLength="16.8">25</text>
+<text class="t11" x="369.6" y="471.6" textLength="310.8">// Hello returns a friendly greeting.</text>
+<text class="t5" x="310.8" y="488.6">-</text>
+<text class="t5" x="344.4" y="488.6" textLength="16.8">26</text>
+<text class="t13" x="369.6" y="488.6" textLength="33.6">func</text>
+<text class="t7" x="411.6" y="488.6">(</text>
+<text class="t19" x="420" y="488.6">g</text>
+<text class="t7" x="436.8" y="488.6">*</text>
+<text class="t6" x="445.2" y="488.6" textLength="58.8">Greeter</text>
+<text class="t7" x="504" y="488.6">)</text>
+<text class="t1" x="520.8" y="488.6" textLength="42">Hello</text>
+<text class="t7" x="562.8" y="488.6" textLength="16.8">()</text>
+<text class="t6" x="588" y="488.6" textLength="50.4">string</text>
+<text class="t7" x="646.8" y="488.6">{</text>
+<text class="t5" x="344.4" y="505.6" textLength="16.8">27</text>
+<text class="t15" x="403.2" y="505.6" textLength="50.4">return</text>
+<text class="t19" x="462" y="505.6" textLength="25.2">fmt</text>
+<text class="t7" x="487.2" y="505.6">.</text>
+<text class="t1" x="495.6" y="505.6" textLength="58.8">Sprintf</text>
+<text class="t7" x="554.4" y="505.6">(</text>
+<text class="t16" x="562.8" y="505.6" textLength="126">"Hello, %s! 👋"</text>
+<text class="t7" x="688.8" y="505.6">,</text>
+<text class="t19" x="705.6" y="505.6">g</text>
+<text class="t7" x="714" y="505.6">.</text>
+<text class="t19" x="722.4" y="505.6" textLength="33.6">Name</text>
+<text class="t7" x="756" y="505.6">)</text>
+<text class="t5" x="344.4" y="522.6" textLength="16.8">28</text>
+<text class="t7" x="369.6" y="522.6">}</text>
+<text class="t24" x="8.4" y="590.6" textLength="50.4">NORMAL</text>
+<text class="t4" x="75.6" y="590.6" textLength="75.6">nebula.go</text>
+<text class="t5" x="974.4" y="590.6" textLength="16.8">go</text>
+<text class="t6" x="1024.8" y="590.6" textLength="42">gopls</text>
+<text class="t5" x="1083.6" y="590.6" textLength="25.2">60%</text>
+<text class="t24" x="1134" y="590.6" textLength="33.6">17:6</text>
+<use href="#i0" x="25.2" y="12.6" class="t0"/>
+<use href="#i1" x="109.2" y="12.6" class="t1"/>
+<use href="#i0" x="235.2" y="12.6" class="t0"/>
+<use href="#i1" x="336" y="12.6" class="t1"/>
+<use href="#i2" x="8.4" y="29.6" class="t6"/>
+<use href="#i3" x="58.8" y="29.6" class="t7"/>
+<use href="#i5" x="747.6" y="29.6" class="t6"/>
+<use href="#i5" x="1125.6" y="29.6" class="t5"/>
+<use href="#i6" x="8.4" y="46.6" class="t5"/>
+<use href="#i7" x="8.4" y="63.6" class="t5"/>
+<use href="#i8" x="75.6" y="63.6" class="t13"/>
+<use href="#i9" x="8.4" y="80.6" class="t5"/>
+<use href="#i8" x="75.6" y="80.6" class="t13"/>
+<use href="#i10" x="92.4" y="80.6" class="t5"/>
+<use href="#i11" x="8.4" y="97.6" class="t5"/>
+<use href="#i8" x="75.6" y="97.6" class="t13"/>
+<use href="#i12" x="8.4" y="114.6" class="t5"/>
+<use href="#i8" x="75.6" y="114.6" class="t13"/>
+<use href="#i13" x="8.4" y="131.6" class="t5"/>
+<use href="#i14" x="75.6" y="131.6" class="t13"/>
+<use href="#i15" x="8.4" y="148.6" class="t5"/>
+<use href="#i8" x="92.4" y="148.6" class="t13"/>
+<use href="#i10" x="109.2" y="148.6" class="t5"/>
+<use href="#i16" x="8.4" y="165.6" class="t5"/>
+<use href="#i8" x="92.4" y="165.6" class="t13"/>
+<use href="#i10" x="109.2" y="165.6" class="t5"/>
+<use href="#i4" x="235.2" y="165.6" class="t10"/>
+<use href="#i17" x="8.4" y="182.6" class="t5"/>
+<use href="#i14" x="92.4" y="182.6" class="t13"/>
+<use href="#i10" x="109.2" y="182.6" class="t5"/>
+<use href="#i4" x="235.2" y="182.6" class="t10"/>
+<use href="#i8" x="109.2" y="199.6" class="t13"/>
+<use href="#i18" x="109.2" y="216.6" class="t5"/>
+<use href="#i19" x="109.2" y="233.6" class="t5"/>
+<use href="#i1" x="109.2" y="250.6" class="t5"/>
+<use href="#i1" x="109.2" y="267.6" class="t5"/>
+<use href="#i20" x="109.2" y="284.6" class="t5"/>
+<use href="#i21" x="75.6" y="301.6" class="t5"/>
+<use href="#i18" x="75.6" y="318.6" class="t5"/>
+<use href="#i1" x="75.6" y="335.6" class="t5"/>
+<use href="#i18" x="75.6" y="352.6" class="t5"/>
+<use href="#i22" x="1008" y="590.6" class="t6"/>
+<path d="M0,15.5h310.8" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M310.8,15.5h126" stroke="#0a7aca" stroke-width="1"/>
+<path d="M436.8,15.5h739.2" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M411.6,338.5h25.2" stroke="#dcdcaa" stroke-width="1"/>
+<rect class="f18" x="411.6" y="323" width="8.4" height="17"/>
+<text class="t27" x="411.6" y="335.6">N</text>
+</g>
+<rect class="key" x="16" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="28.2" y="702.5" text-anchor="middle">g</text><rect class="key" x="45.4" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="57.6" y="702.5" text-anchor="middle">d</text><text class="cap" x="83.8" y="703">jump into nebula: it becomes the active repo, with its own tab group</text>
+</g>
+<g class="sc k5">
+<g transform="translate(14,48)">
+<rect class="f13" x="-14" y="-14" width="1204" height="640"/>
+<rect class="f1" x="0" y="17" width="42" height="561"/>
+<rect class="f1" x="0" y="595" width="1176" height="17"/>
+<rect class="f1" x="50.4" y="68" width="75.6" height="187"/>
+<rect class="f1" x="50.4" y="272" width="75.6" height="255"/>
+<rect class="f1" x="50.4" y="17" width="252" height="51"/>
+<rect class="f1" x="50.4" y="527" width="252" height="51"/>
+<rect class="f1" x="67.2" y="578" width="1108.8" height="17"/>
+<rect class="f1" x="84" y="0" width="126" height="17"/>
+<rect class="f1" x="453.6" y="0" width="722.4" height="17"/>
+<rect class="f0" x="42" y="17" width="8.4" height="561"/>
+<rect class="f0" x="302.4" y="17" width="873.6" height="51"/>
+<rect class="f0" x="302.4" y="527" width="873.6" height="51"/>
+<rect class="f0" x="310.8" y="0" width="142.8" height="17"/>
+<rect class="f0" x="1050" y="68" width="126" height="255"/>
+<rect class="f0" x="1050" y="340" width="126" height="187"/>
+<rect class="f2" x="50.4" y="255" width="75.6" height="17"/>
+<rect class="f2" x="134.4" y="255" width="369.6" height="17"/>
+<rect class="f2" x="520.8" y="119" width="520.8" height="17"/>
+<rect class="f2" x="1050" y="323" width="126" height="17"/>
+<rect class="f4" x="0" y="578" width="67.2" height="17"/>
+<rect class="f5" x="0" y="0" width="84" height="17"/>
+<rect class="f19" x="210" y="0" width="100.8" height="17"/>
+<rect class="f14" x="134.4" y="255" width="4.2" height="17"/>
+<rect class="f14" x="520.8" y="119" width="4.2" height="17"/>
+<rect class="f6" x="45.7" y="17" width="1" height="561"/>
+<rect class="f6" x="62.5" y="136" width="1" height="153"/>
+<rect class="f6" x="79.3" y="136" width="1" height="43"/>
+<rect class="f6" x="79.3" y="144" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="161" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="178" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="187" width="1" height="94"/>
+<rect class="f6" x="96.1" y="195" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="212" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="229" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="246" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="263" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="280" width="4.7" height="1"/>
+<rect class="f6" x="306.1" y="17" width="1" height="51"/>
+<rect class="f6" x="306.1" y="527" width="1" height="51"/>
+<rect class="f7" x="0" y="17" width="2.1" height="17"/>
+<rect class="f8" x="129.7" y="85" width="1" height="425"/>
+<rect class="f8" x="319.2" y="76" width="184.8" height="1"/>
+<rect class="f8" x="478.8" y="518" width="25.2" height="1"/>
+<rect class="f8" x="507.7" y="85" width="1" height="425"/>
+<rect class="f8" x="516.1" y="85" width="1" height="425"/>
+<rect class="f8" x="781.2" y="76" width="260.4" height="1"/>
+<rect class="f8" x="1024.8" y="518" width="16.8" height="1"/>
+<rect class="f8" x="1045.3" y="85" width="1" height="425"/>
+<path class="s0" d="M130.2,85V80.7A4.2,4.2 0 0 1 134.4,76.5H134.4"/>
+<path class="s0" d="M504,76.5H504A4.2,4.2 0 0 1 508.2,80.7V85"/>
+<path class="s0" d="M516.6,85V80.7A4.2,4.2 0 0 1 520.8,76.5H520.8"/>
+<path class="s0" d="M1041.6,76.5H1041.6A4.2,4.2 0 0 1 1045.8,80.7V85"/>
+<path class="s0" d="M130.2,510V514.3A4.2,4.2 0 0 0 134.4,518.5H134.4"/>
+<path class="s0" d="M504,518.5H504A4.2,4.2 0 0 0 508.2,514.3V510"/>
+<path class="s0" d="M516.6,510V514.3A4.2,4.2 0 0 0 520.8,518.5H520.8"/>
+<path class="s0" d="M1041.6,518.5H1041.6A4.2,4.2 0 0 0 1045.8,514.3V510"/>
+<text class="t2" x="8.4" y="12.6">¹</text>
+<text class="t2" x="42" y="12.6" textLength="33.6">vega</text>
+<text class="t12" x="92.4" y="12.6">¹</text>
+<text class="t28" x="126" y="12.6" textLength="58.8">main.go</text>
+<text class="t12" x="193.2" y="12.6">×</text>
+<text class="t2" x="218.4" y="12.6">²</text>
+<text class="t2" x="252" y="12.6" textLength="50.4">nebula</text>
+<text class="t3" x="319.2" y="12.6">¹</text>
+<text class="t4" x="352.8" y="12.6" textLength="75.6">nebula.go</text>
+<text class="t5" x="436.8" y="12.6">×</text>
+<text class="t4" x="75.6" y="29.6" textLength="42">orbit</text>
+<text class="t9" x="319.2" y="29.6" textLength="117.6">orbit › nebula</text>
+<text class="t10" x="445.2" y="29.6" textLength="50.4">master</text>
+<text class="t5" x="520.8" y="29.6" textLength="134.4">packages/nebula/</text>
+<text class="t4" x="655.2" y="29.6" textLength="75.6">nebula.go</text>
+<text class="t12" x="1142.4" y="29.6" textLength="25.2">New</text>
+<text class="t5" x="67.2" y="46.6" textLength="58.8">~/orbit</text>
+<text class="t5" x="352.8" y="46.6">1</text>
+<text class="t11" x="369.6" y="46.6" textLength="663.6">// Package nebula builds greetings. It's the shared package the services depend</text>
+<text class="t14" x="92.4" y="63.6" textLength="84">.workspace</text>
+<text class="t5" x="352.8" y="63.6">2</text>
+<text class="t11" x="369.6" y="63.6" textLength="554.4">// on — `&lt;leader&gt;cwu` would ripple a bump to every dependent repo.</text>
+<text class="t4" x="109.2" y="80.6" textLength="16.8">de</text>
+<text class="t4" x="159.6" y="80.6" textLength="117.6">Source control</text>
+<text class="t5" x="285.6" y="80.6" textLength="25.2">· 6</text>
+<text class="t4" x="546" y="80.6" textLength="58.8">Changes</text>
+<text class="t5" x="613.2" y="80.6" textLength="159.6">· vega · master · 1</text>
+<text class="t14" x="92.4" y="97.6" textLength="33.6">fron</text>
+<text class="t14" x="92.4" y="114.6" textLength="33.6">pack</text>
+<text class="t26" x="151.2" y="114.6" textLength="100.8">REPOSITORIES</text>
+<text class="t5" x="260.4" y="114.6" textLength="25.2">· 6</text>
+<text class="t26" x="554.4" y="114.6" textLength="58.8">CHANGES</text>
+<text class="t5" x="621.6" y="114.6" textLength="25.2">· 1</text>
+<text class="t14" x="92.4" y="131.6" textLength="33.6">serv</text>
+<text class="t4" x="168" y="131.6" textLength="50.4">deploy</text>
+<text class="t11" x="235.2" y="131.6" textLength="50.4">master</text>
+<text class="t7" x="562.8" y="131.6" textLength="58.8">main.go</text>
+<text class="t8" x="1016.4" y="131.6">M</text>
+<text class="t14" x="168" y="148.6" textLength="75.6">frontends</text>
+<text class="t4" x="184.8" y="165.6" textLength="50.4">aurora</text>
+<text class="t11" x="252" y="165.6" textLength="50.4">master</text>
+<text class="t14" x="168" y="182.6" textLength="67.2">packages</text>
+<text class="t4" x="184.8" y="199.6" textLength="50.4">nebula</text>
+<text class="t11" x="252" y="199.6" textLength="50.4">master</text>
+<text class="t14" x="168" y="216.6" textLength="67.2">services</text>
+<text class="t4" x="184.8" y="233.6" textLength="33.6">lyra</text>
+<text class="t11" x="235.2" y="233.6" textLength="50.4">master</text>
+<text class="t4" x="184.8" y="250.6" textLength="33.6">nova</text>
+<text class="t11" x="235.2" y="250.6" textLength="50.4">master</text>
+<text class="t18" x="302.4" y="250.6">1</text>
+<text class="t9" x="184.8" y="267.6" textLength="33.6">vega</text>
+<text class="t11" x="235.2" y="267.6" textLength="50.4">master</text>
+<text class="t18" x="302.4" y="267.6">1</text>
+<text class="t7" x="92.4" y="301.6" textLength="33.6">.git</text>
+<text class="t7" x="92.4" y="318.6" textLength="33.6">CLAU</text>
+<text class="t7" x="92.4" y="335.6" textLength="33.6">go.w</text>
+<text class="t7" x="92.4" y="352.6" textLength="33.6">TOUR</text>
+<text class="t20" x="67.2" y="369.6" textLength="50.4">? help</text>
+<text class="t5" x="142.8" y="522.6">↵</text>
+<text class="t7" x="159.6" y="522.6" textLength="33.6">open</text>
+<text class="t5" x="210" y="522.6" textLength="25.2">h/l</text>
+<text class="t7" x="243.6" y="522.6" textLength="33.6">fold</text>
+<text class="t5" x="294" y="522.6">F</text>
+<text class="t7" x="310.8" y="522.6" textLength="67.2">pull all</text>
+<text class="t5" x="394.8" y="522.6">r</text>
+<text class="t7" x="411.6" y="522.6" textLength="58.8">refresh</text>
+<text class="t5" x="529.2" y="522.6">↵</text>
+<text class="t7" x="546" y="522.6" textLength="33.6">open</text>
+<text class="t5" x="596.4" y="522.6">s</text>
+<text class="t7" x="613.2" y="522.6" textLength="42">stage</text>
+<text class="t5" x="672" y="522.6">d</text>
+<text class="t7" x="688.8" y="522.6" textLength="33.6">diff</text>
+<text class="t5" x="739.2" y="522.6">D</text>
+<text class="t7" x="756" y="522.6" textLength="42">split</text>
+<text class="t5" x="814.8" y="522.6">c</text>
+<text class="t7" x="831.6" y="522.6" textLength="50.4">commit</text>
+<text class="t5" x="898.8" y="522.6">P</text>
+<text class="t7" x="915.6" y="522.6" textLength="33.6">push</text>
+<text class="t5" x="966" y="522.6">q</text>
+<text class="t7" x="982.8" y="522.6" textLength="33.6">back</text>
+<text class="t24" x="8.4" y="590.6" textLength="50.4">NORMAL</text>
+<text class="t4" x="84" y="590.6" textLength="58.8">Changes</text>
+<text class="t5" x="159.6" y="590.6" textLength="109.2">vega · master</text>
+<use href="#i0" x="25.2" y="12.6" class="t0"/>
+<use href="#i1" x="109.2" y="12.6" class="t1"/>
+<use href="#i0" x="235.2" y="12.6" class="t0"/>
+<use href="#i1" x="336" y="12.6" class="t1"/>
+<use href="#i2" x="8.4" y="29.6" class="t6"/>
+<use href="#i3" x="58.8" y="29.6" class="t7"/>
+<use href="#i5" x="747.6" y="29.6" class="t6"/>
+<use href="#i5" x="1125.6" y="29.6" class="t12"/>
+<use href="#i6" x="8.4" y="46.6" class="t5"/>
+<use href="#i7" x="8.4" y="63.6" class="t5"/>
+<use href="#i8" x="75.6" y="63.6" class="t13"/>
+<use href="#i9" x="8.4" y="80.6" class="t5"/>
+<use href="#i8" x="75.6" y="80.6" class="t13"/>
+<use href="#i10" x="92.4" y="80.6" class="t5"/>
+<use href="#i7" x="142.8" y="80.6" class="t3"/>
+<use href="#i7" x="529.2" y="80.6" class="t3"/>
+<use href="#i11" x="8.4" y="97.6" class="t5"/>
+<use href="#i8" x="75.6" y="97.6" class="t13"/>
+<use href="#i12" x="8.4" y="114.6" class="t5"/>
+<use href="#i8" x="75.6" y="114.6" class="t13"/>
+<use href="#i14" x="537.6" y="114.6" class="t5"/>
+<use href="#i13" x="8.4" y="131.6" class="t5"/>
+<use href="#i14" x="75.6" y="131.6" class="t13"/>
+<use href="#i1" x="537.6" y="131.6" class="t1"/>
+<use href="#i15" x="8.4" y="148.6" class="t5"/>
+<use href="#i8" x="92.4" y="148.6" class="t13"/>
+<use href="#i10" x="109.2" y="148.6" class="t5"/>
+<use href="#i14" x="151.2" y="148.6" class="t5"/>
+<use href="#i16" x="8.4" y="165.6" class="t5"/>
+<use href="#i8" x="92.4" y="165.6" class="t13"/>
+<use href="#i10" x="109.2" y="165.6" class="t5"/>
+<use href="#i17" x="8.4" y="182.6" class="t5"/>
+<use href="#i14" x="92.4" y="182.6" class="t13"/>
+<use href="#i10" x="109.2" y="182.6" class="t5"/>
+<use href="#i14" x="151.2" y="182.6" class="t5"/>
+<use href="#i8" x="109.2" y="199.6" class="t13"/>
+<use href="#i18" x="109.2" y="216.6" class="t5"/>
+<use href="#i14" x="151.2" y="216.6" class="t5"/>
+<use href="#i19" x="109.2" y="233.6" class="t5"/>
+<use href="#i1" x="109.2" y="250.6" class="t5"/>
+<use href="#i4" x="294" y="250.6" class="t18"/>
+<use href="#i1" x="109.2" y="267.6" class="t5"/>
+<use href="#i22" x="168" y="267.6" class="t6"/>
+<use href="#i4" x="294" y="267.6" class="t18"/>
+<use href="#i20" x="109.2" y="284.6" class="t5"/>
+<use href="#i21" x="75.6" y="301.6" class="t5"/>
+<use href="#i18" x="75.6" y="318.6" class="t5"/>
+<use href="#i1" x="75.6" y="335.6" class="t5"/>
+<use href="#i18" x="75.6" y="352.6" class="t5"/>
+<path d="M0,15.5h310.8" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M310.8,15.5h126" stroke="#0a7aca" stroke-width="1"/>
+<path d="M436.8,15.5h739.2" stroke="#2b2b2b" stroke-width="1"/>
+<rect class="f14" x="520.8" y="119" width="8.4" height="17"/>
+</g>
+<rect class="key" x="16" y="686" width="58" height="24" rx="5"/><text class="kt" x="45" y="702.5" text-anchor="middle">space</text><rect class="key" x="79" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="91.2" y="702.5" text-anchor="middle">g</text><rect class="key" x="108.4" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="120.6" y="702.5" text-anchor="middle">G</text><text class="cap" x="146.8" y="703">source control for every repo: pick one, see its changes, stage, commit, push</text>
+</g>
+<g class="sc k6">
+<g transform="translate(14,48)">
+<rect class="f13" x="-14" y="-14" width="1204" height="640"/>
+<rect class="f1" x="0" y="17" width="42" height="561"/>
+<rect class="f1" x="0" y="595" width="1176" height="17"/>
+<rect class="f1" x="50.4" y="51" width="67.2" height="204"/>
+<rect class="f1" x="50.4" y="272" width="67.2" height="289"/>
+<rect class="f1" x="50.4" y="17" width="252" height="34"/>
+<rect class="f1" x="50.4" y="561" width="252" height="17"/>
+<rect class="f1" x="67.2" y="578" width="1108.8" height="17"/>
+<rect class="f1" x="84" y="0" width="126" height="17"/>
+<rect class="f1" x="453.6" y="0" width="722.4" height="17"/>
+<rect class="f0" x="42" y="17" width="8.4" height="561"/>
+<rect class="f0" x="126" y="68" width="16.8" height="187"/>
+<rect class="f0" x="302.4" y="17" width="873.6" height="34"/>
+<rect class="f0" x="302.4" y="561" width="873.6" height="17"/>
+<rect class="f0" x="310.8" y="0" width="142.8" height="17"/>
+<rect class="f0" x="1075.2" y="51" width="100.8" height="272"/>
+<rect class="f0" x="1075.2" y="340" width="100.8" height="221"/>
+<rect class="f2" x="50.4" y="255" width="67.2" height="17"/>
+<rect class="f2" x="142.8" y="68" width="924" height="17"/>
+<rect class="f2" x="1075.2" y="323" width="100.8" height="17"/>
+<rect class="f20" x="302.4" y="153" width="260.4" height="17"/>
+<rect class="f4" x="0" y="578" width="67.2" height="17"/>
+<rect class="f21" x="302.4" y="136" width="117.6" height="17"/>
+<rect class="f5" x="0" y="0" width="84" height="17"/>
+<rect class="f19" x="210" y="0" width="100.8" height="17"/>
+<rect class="f6" x="45.7" y="17" width="1" height="561"/>
+<rect class="f6" x="62.5" y="136" width="1" height="153"/>
+<rect class="f6" x="79.3" y="136" width="1" height="43"/>
+<rect class="f6" x="79.3" y="144" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="161" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="178" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="187" width="1" height="94"/>
+<rect class="f6" x="96.1" y="195" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="212" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="229" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="246" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="263" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="280" width="4.7" height="1"/>
+<rect class="f6" x="306.1" y="17" width="1" height="34"/>
+<rect class="f6" x="306.1" y="561" width="1" height="17"/>
+<rect class="f7" x="0" y="17" width="2.1" height="17"/>
+<rect class="f8" x="121.3" y="68" width="1" height="476"/>
+<rect class="f8" x="277.2" y="59" width="789.6" height="1"/>
+<rect class="f8" x="302.4" y="552" width="764.4" height="1"/>
+<rect class="f8" x="1070.5" y="68" width="1" height="476"/>
+<rect class="f10" x="126" y="153" width="3.15" height="17"/>
+<rect class="f10" x="126" y="204" width="3.15" height="34"/>
+<rect class="f21" x="126" y="136" width="3.15" height="17"/>
+<path class="s0" d="M121.8,68V63.7A4.2,4.2 0 0 1 126,59.5H126"/>
+<path class="s0" d="M1066.8,59.5H1066.8A4.2,4.2 0 0 1 1071,63.7V68"/>
+<path class="s0" d="M121.8,544V548.3A4.2,4.2 0 0 0 126,552.5H126"/>
+<path class="s0" d="M1066.8,552.5H1066.8A4.2,4.2 0 0 0 1071,548.3V544"/>
+<text class="t2" x="8.4" y="12.6">¹</text>
+<text class="t2" x="42" y="12.6" textLength="33.6">vega</text>
+<text class="t12" x="92.4" y="12.6">¹</text>
+<text class="t28" x="126" y="12.6" textLength="58.8">main.go</text>
+<text class="t12" x="193.2" y="12.6">×</text>
+<text class="t2" x="218.4" y="12.6">²</text>
+<text class="t2" x="252" y="12.6" textLength="50.4">nebula</text>
+<text class="t3" x="319.2" y="12.6">¹</text>
+<text class="t4" x="352.8" y="12.6" textLength="75.6">nebula.go</text>
+<text class="t5" x="436.8" y="12.6">×</text>
+<text class="t4" x="75.6" y="29.6" textLength="42">orbit</text>
+<text class="t9" x="319.2" y="29.6" textLength="117.6">orbit › nebula</text>
+<text class="t10" x="445.2" y="29.6" textLength="50.4">master</text>
+<text class="t5" x="520.8" y="29.6" textLength="134.4">packages/nebula/</text>
+<text class="t4" x="655.2" y="29.6" textLength="75.6">nebula.go</text>
+<text class="t12" x="1142.4" y="29.6" textLength="25.2">New</text>
+<text class="t5" x="67.2" y="46.6" textLength="58.8">~/orbit</text>
+<text class="t5" x="352.8" y="46.6">1</text>
+<text class="t11" x="369.6" y="46.6" textLength="663.6">// Package nebula builds greetings. It's the shared package the services depend</text>
+<text class="t14" x="92.4" y="63.6" textLength="25.2">.wo</text>
+<text class="t4" x="151.2" y="63.6" textLength="58.8">main.go</text>
+<text class="t29" x="226.8" y="63.6" textLength="16.8">+3</text>
+<text class="t30" x="252" y="63.6" textLength="16.8">−1</text>
+<text class="t4" x="109.2" y="80.6">d</text>
+<text class="t15" x="142.8" y="80.6" textLength="604.8">@@ -18,6 +18,8 @@ func handler(w http.ResponseWriter, r *http.Request) {</text>
+<text class="t14" x="92.4" y="97.6" textLength="25.2">fro</text>
+<text class="t14" x="92.4" y="114.6" textLength="25.2">pac</text>
+<text class="t7" x="151.2" y="114.6" textLength="109.2">func main() {</text>
+<text class="t14" x="92.4" y="131.6" textLength="25.2">ser</text>
+<text class="t7" x="159.6" y="131.6" textLength="243.6">http.HandleFunc("/", handler)</text>
+<text class="t30" x="142.8" y="148.6" textLength="159.6">- fmt.Println("vega</text>
+<text class="t31" x="310.8" y="148.6" textLength="100.8">listening on</text>
+<text class="t30" x="420" y="148.6" textLength="58.8">:8080")</text>
+<text class="t29" x="142.8" y="165.6" textLength="159.6">+ fmt.Println("vega</text>
+<text class="t31" x="302.4" y="165.6" textLength="260.4">: listening on http://localhost</text>
+<text class="t29" x="562.8" y="165.6" textLength="58.8">:8080")</text>
+<text class="t7" x="159.6" y="182.6" textLength="310.8">_ = http.ListenAndServe(":8080", nil)</text>
+<text class="t7" x="151.2" y="199.6">}</text>
+<text class="t29" x="142.8" y="216.6">+</text>
+<text class="t29" x="142.8" y="233.6" textLength="277.2">+// TODO: rate-limit this handler</text>
+<text class="t7" x="92.4" y="301.6" textLength="25.2">.gi</text>
+<text class="t7" x="92.4" y="318.6" textLength="25.2">CLA</text>
+<text class="t7" x="92.4" y="335.6" textLength="25.2">go.</text>
+<text class="t7" x="92.4" y="352.6" textLength="25.2">TOU</text>
+<text class="t20" x="67.2" y="369.6" textLength="50.4">? help</text>
+<text class="t5" x="134.4" y="556.6" textLength="42">]c/[c</text>
+<text class="t7" x="184.8" y="556.6" textLength="33.6">hunk</text>
+<text class="t5" x="235.2" y="556.6">q</text>
+<text class="t7" x="252" y="556.6" textLength="42">close</text>
+<text class="t24" x="8.4" y="590.6" textLength="50.4">NORMAL</text>
+<text class="t4" x="84" y="590.6" textLength="33.6">Diff</text>
+<text class="t5" x="134.4" y="590.6" textLength="58.8">main.go</text>
+<use href="#i0" x="25.2" y="12.6" class="t0"/>
+<use href="#i1" x="109.2" y="12.6" class="t1"/>
+<use href="#i0" x="235.2" y="12.6" class="t0"/>
+<use href="#i1" x="336" y="12.6" class="t1"/>
+<use href="#i2" x="8.4" y="29.6" class="t6"/>
+<use href="#i3" x="58.8" y="29.6" class="t7"/>
+<use href="#i5" x="747.6" y="29.6" class="t6"/>
+<use href="#i5" x="1125.6" y="29.6" class="t12"/>
+<use href="#i6" x="8.4" y="46.6" class="t5"/>
+<use href="#i7" x="8.4" y="63.6" class="t5"/>
+<use href="#i8" x="75.6" y="63.6" class="t13"/>
+<use href="#i25" x="134.4" y="63.6" class="t3"/>
+<use href="#i9" x="8.4" y="80.6" class="t5"/>
+<use href="#i8" x="75.6" y="80.6" class="t13"/>
+<use href="#i10" x="92.4" y="80.6" class="t5"/>
+<use href="#i11" x="8.4" y="97.6" class="t5"/>
+<use href="#i8" x="75.6" y="97.6" class="t13"/>
+<use href="#i12" x="8.4" y="114.6" class="t5"/>
+<use href="#i8" x="75.6" y="114.6" class="t13"/>
+<use href="#i13" x="8.4" y="131.6" class="t5"/>
+<use href="#i14" x="75.6" y="131.6" class="t13"/>
+<use href="#i15" x="8.4" y="148.6" class="t5"/>
+<use href="#i8" x="92.4" y="148.6" class="t13"/>
+<use href="#i10" x="109.2" y="148.6" class="t5"/>
+<use href="#i16" x="8.4" y="165.6" class="t5"/>
+<use href="#i8" x="92.4" y="165.6" class="t13"/>
+<use href="#i10" x="109.2" y="165.6" class="t5"/>
+<use href="#i17" x="8.4" y="182.6" class="t5"/>
+<use href="#i14" x="92.4" y="182.6" class="t13"/>
+<use href="#i10" x="109.2" y="182.6" class="t5"/>
+<use href="#i8" x="109.2" y="199.6" class="t13"/>
+<use href="#i18" x="109.2" y="216.6" class="t5"/>
+<use href="#i19" x="109.2" y="233.6" class="t5"/>
+<use href="#i1" x="109.2" y="250.6" class="t5"/>
+<use href="#i1" x="109.2" y="267.6" class="t5"/>
+<use href="#i20" x="109.2" y="284.6" class="t5"/>
+<use href="#i21" x="75.6" y="301.6" class="t5"/>
+<use href="#i18" x="75.6" y="318.6" class="t5"/>
+<use href="#i1" x="75.6" y="335.6" class="t5"/>
+<use href="#i18" x="75.6" y="352.6" class="t5"/>
+<path d="M0,15.5h310.8" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M310.8,15.5h126" stroke="#0a7aca" stroke-width="1"/>
+<path d="M436.8,15.5h739.2" stroke="#2b2b2b" stroke-width="1"/>
+<rect class="f22" x="142.8" y="68" width="8.4" height="17"/>
+<text class="t32" x="142.8" y="80.6">@</text>
+</g>
+<rect class="key" x="16" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="28.2" y="702.5" text-anchor="middle">d</text><text class="cap" x="54.4" y="703">the diff of a change, highlighted down to the word</text>
+</g>
+<g class="sc k7">
+<g transform="translate(14,48)">
+<rect class="f0" x="-14" y="-14" width="1204" height="640"/>
+<rect class="f1" x="0" y="17" width="42" height="374"/>
+<rect class="f1" x="0" y="595" width="1176" height="17"/>
+<rect class="f1" x="50.4" y="17" width="252" height="153"/>
+<rect class="f1" x="50.4" y="187" width="252" height="204"/>
+<rect class="f1" x="84" y="0" width="126" height="17"/>
+<rect class="f1" x="84" y="578" width="1092" height="17"/>
+<rect class="f1" x="310.8" y="0" width="159.6" height="17"/>
+<rect class="f1" x="638.4" y="0" width="537.6" height="17"/>
+<rect class="f2" x="50.4" y="170" width="252" height="17"/>
+<rect class="f2" x="369.6" y="204" width="806.4" height="17"/>
+<rect class="f3" x="386.4" y="357" width="50.4" height="17"/>
+<rect class="f7" x="0" y="578" width="84" height="17"/>
+<rect class="f5" x="0" y="0" width="84" height="17"/>
+<rect class="f19" x="210" y="0" width="100.8" height="17"/>
+<rect class="f6" x="0" y="399" width="1176" height="1"/>
+<rect class="f6" x="45.7" y="17" width="1" height="383"/>
+<rect class="f6" x="62.5" y="51" width="1" height="153"/>
+<rect class="f6" x="79.3" y="51" width="1" height="43"/>
+<rect class="f6" x="79.3" y="59" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="76" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="93" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="102" width="1" height="94"/>
+<rect class="f6" x="96.1" y="110" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="127" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="144" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="161" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="178" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="195" width="4.7" height="1"/>
+<rect class="f6" x="306.1" y="17" width="1" height="383"/>
+<rect class="f7" x="0" y="17" width="2.1" height="17"/>
+<rect class="f8" x="373.3" y="51" width="1" height="68"/>
+<rect class="f8" x="373.3" y="272" width="1" height="51"/>
+<rect class="f9" x="314.5" y="51" width="1" height="85"/>
+<rect class="f9" x="314.5" y="187" width="1" height="51"/>
+<rect class="f9" x="314.5" y="272" width="1" height="68"/>
+<rect class="f9" x="373.3" y="187" width="1" height="34"/>
+<rect class="f10" x="319.2" y="340" width="2.1" height="17"/>
+<rect class="f11" x="319.2" y="289" width="2.1" height="17"/>
+<text class="t2" x="8.4" y="12.6">¹</text>
+<text class="t2" x="42" y="12.6" textLength="33.6">vega</text>
+<text class="t12" x="92.4" y="12.6">¹</text>
+<text class="t28" x="126" y="12.6" textLength="58.8">main.go</text>
+<text class="t12" x="193.2" y="12.6">×</text>
+<text class="t2" x="218.4" y="12.6">²</text>
+<text class="t2" x="252" y="12.6" textLength="50.4">nebula</text>
+<text class="t12" x="319.2" y="12.6">¹</text>
+<text class="t33" x="352.8" y="12.6" textLength="75.6">nebula.go</text>
+<text class="t12" x="436.8" y="12.6">×</text>
+<text class="t3" x="478.8" y="12.6">¹</text>
+<text class="t4" x="520.8" y="12.6" textLength="92.4">vega · test</text>
+<text class="t5" x="621.6" y="12.6">×</text>
+<text class="t14" x="92.4" y="29.6" textLength="67.2">packages</text>
+<text class="t9" x="319.2" y="29.6" textLength="100.8">orbit › vega</text>
+<text class="t10" x="428.4" y="29.6" textLength="50.4">master</text>
+<text class="t8" x="495.6" y="29.6">1</text>
+<text class="t5" x="529.2" y="29.6" textLength="117.6">services/vega/</text>
+<text class="t4" x="646.8" y="29.6" textLength="58.8">main.go</text>
+<text class="t12" x="1108.8" y="29.6" textLength="58.8">handler</text>
+<text class="t14" x="92.4" y="46.6" textLength="67.2">services</text>
+<text class="t5" x="310.8" y="46.6">-</text>
+<text class="t5" x="352.8" y="46.6">6</text>
+<text class="t15" x="369.6" y="46.6" textLength="50.4">import</text>
+<text class="t7" x="428.4" y="46.6">(</text>
+<text class="t4" x="126" y="63.6" textLength="33.6">lyra</text>
+<text class="t11" x="176.4" y="63.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="63.6">7</text>
+<text class="t16" x="403.2" y="63.6" textLength="42">"fmt"</text>
+<text class="t17" x="126" y="80.6" textLength="33.6">nova</text>
+<text class="t11" x="176.4" y="80.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="80.6">1</text>
+<text class="t5" x="352.8" y="80.6">8</text>
+<text class="t16" x="403.2" y="80.6" textLength="84">"net/http"</text>
+<text class="t9" x="126" y="97.6" textLength="33.6">vega</text>
+<text class="t11" x="176.4" y="97.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="97.6">1</text>
+<text class="t5" x="352.8" y="97.6">9</text>
+<text class="t14" x="126" y="114.6" textLength="134.4">.claude/commands</text>
+<text class="t5" x="344.4" y="114.6" textLength="16.8">10</text>
+<text class="t16" x="403.2" y="114.6" textLength="117.6">"orbit/nebula"</text>
+<text class="t7" x="126" y="131.6" textLength="75.6">CLAUDE.md</text>
+<text class="t5" x="344.4" y="131.6" textLength="16.8">11</text>
+<text class="t7" x="369.6" y="131.6">)</text>
+<text class="t7" x="126" y="148.6" textLength="50.4">go.mod</text>
+<text class="t5" x="344.4" y="148.6" textLength="16.8">12</text>
+<text class="t7" x="126" y="165.6" textLength="126">handler_test.go</text>
+<text class="t5" x="344.4" y="165.6" textLength="16.8">13</text>
+<text class="t11" x="369.6" y="165.6" textLength="596.4">// handler greets the ?name= query param via the shared nebula package.</text>
+<text class="t18" x="126" y="182.6" textLength="58.8">main.go</text>
+<text class="t5" x="310.8" y="182.6">-</text>
+<text class="t5" x="344.4" y="182.6" textLength="16.8">14</text>
+<text class="t13" x="369.6" y="182.6" textLength="33.6">func</text>
+<text class="t1" x="411.6" y="182.6" textLength="58.8">handler</text>
+<text class="t7" x="470.4" y="182.6">(</text>
+<text class="t19" x="478.8" y="182.6">w</text>
+<text class="t6" x="495.6" y="182.6" textLength="33.6">http</text>
+<text class="t7" x="529.2" y="182.6">.</text>
+<text class="t6" x="537.6" y="182.6" textLength="117.6">ResponseWriter</text>
+<text class="t7" x="655.2" y="182.6">,</text>
+<text class="t19" x="672" y="182.6">r</text>
+<text class="t7" x="688.8" y="182.6">*</text>
+<text class="t6" x="697.2" y="182.6" textLength="33.6">http</text>
+<text class="t7" x="730.8" y="182.6">.</text>
+<text class="t6" x="739.2" y="182.6" textLength="58.8">Request</text>
+<text class="t7" x="798" y="182.6" textLength="25.2">) {</text>
+<text class="t7" x="126" y="199.6" textLength="84">tasks.json</text>
+<text class="t5" x="344.4" y="199.6" textLength="16.8">15</text>
+<text class="t19" x="403.2" y="199.6" textLength="33.6">name</text>
+<text class="t7" x="445.2" y="199.6" textLength="16.8">:=</text>
+<text class="t19" x="470.4" y="199.6">r</text>
+<text class="t7" x="478.8" y="199.6">.</text>
+<text class="t19" x="487.2" y="199.6" textLength="25.2">URL</text>
+<text class="t7" x="512.4" y="199.6">.</text>
+<text class="t1" x="520.8" y="199.6" textLength="42">Query</text>
+<text class="t7" x="562.8" y="199.6" textLength="25.2">().</text>
+<text class="t1" x="588" y="199.6" textLength="25.2">Get</text>
+<text class="t7" x="613.2" y="199.6">(</text>
+<text class="t16" x="621.6" y="199.6" textLength="50.4">"name"</text>
+<text class="t7" x="672" y="199.6">)</text>
+<text class="t7" x="92.4" y="216.6" textLength="84">.gitignore</text>
+<text class="t4" x="344.4" y="216.6" textLength="16.8">16</text>
+<text class="t19" x="403.2" y="216.6" textLength="25.2">fmt</text>
+<text class="t7" x="428.4" y="216.6">.</text>
+<text class="t1" x="436.8" y="216.6" textLength="67.2">Fprintln</text>
+<text class="t7" x="504" y="216.6">(</text>
+<text class="t19" x="512.4" y="216.6">w</text>
+<text class="t7" x="520.8" y="216.6">,</text>
+<text class="t19" x="537.6" y="216.6" textLength="50.4">nebula</text>
+<text class="t7" x="588" y="216.6">.</text>
+<text class="t1" x="596.4" y="216.6" textLength="25.2">New</text>
+<text class="t7" x="621.6" y="216.6">(</text>
+<text class="t19" x="630" y="216.6" textLength="33.6">name</text>
+<text class="t7" x="663.6" y="216.6" textLength="16.8">).</text>
+<text class="t1" x="680.4" y="216.6" textLength="42">Hello</text>
+<text class="t7" x="722.4" y="216.6" textLength="25.2">())</text>
+<text class="t7" x="92.4" y="233.6" textLength="75.6">CLAUDE.md</text>
+<text class="t5" x="344.4" y="233.6" textLength="16.8">17</text>
+<text class="t7" x="369.6" y="233.6">}</text>
+<text class="t7" x="92.4" y="250.6" textLength="58.8">go.work</text>
+<text class="t5" x="344.4" y="250.6" textLength="16.8">18</text>
+<text class="t7" x="92.4" y="267.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="310.8" y="267.6">-</text>
+<text class="t5" x="344.4" y="267.6" textLength="16.8">19</text>
+<text class="t13" x="369.6" y="267.6" textLength="33.6">func</text>
+<text class="t1" x="411.6" y="267.6" textLength="33.6">main</text>
+<text class="t7" x="445.2" y="267.6" textLength="33.6">() {</text>
+<text class="t20" x="67.2" y="284.6" textLength="50.4">? help</text>
+<text class="t5" x="344.4" y="284.6" textLength="16.8">20</text>
+<text class="t19" x="403.2" y="284.6" textLength="33.6">http</text>
+<text class="t7" x="436.8" y="284.6">.</text>
+<text class="t1" x="445.2" y="284.6" textLength="84">HandleFunc</text>
+<text class="t7" x="529.2" y="284.6">(</text>
+<text class="t16" x="537.6" y="284.6" textLength="25.2">"/"</text>
+<text class="t7" x="562.8" y="284.6">,</text>
+<text class="t19" x="579.6" y="284.6" textLength="58.8">handler</text>
+<text class="t7" x="638.4" y="284.6">)</text>
+<text class="t5" x="344.4" y="301.6" textLength="16.8">21</text>
+<text class="t19" x="403.2" y="301.6" textLength="25.2">fmt</text>
+<text class="t7" x="428.4" y="301.6">.</text>
+<text class="t1" x="436.8" y="301.6" textLength="58.8">Println</text>
+<text class="t7" x="495.6" y="301.6">(</text>
+<text class="t16" x="504" y="301.6" textLength="352.8">"vega: listening on http://localhost:8080"</text>
+<text class="t7" x="856.8" y="301.6">)</text>
+<text class="t5" x="344.4" y="318.6" textLength="16.8">22</text>
+<text class="t19" x="403.2" y="318.6">_</text>
+<text class="t7" x="420" y="318.6">=</text>
+<text class="t19" x="436.8" y="318.6" textLength="33.6">http</text>
+<text class="t7" x="470.4" y="318.6">.</text>
+<text class="t1" x="478.8" y="318.6" textLength="117.6">ListenAndServe</text>
+<text class="t7" x="596.4" y="318.6">(</text>
+<text class="t16" x="604.8" y="318.6" textLength="58.8">":8080"</text>
+<text class="t7" x="663.6" y="318.6">,</text>
+<text class="t13" x="680.4" y="318.6" textLength="25.2">nil</text>
+<text class="t7" x="705.6" y="318.6">)</text>
+<text class="t5" x="344.4" y="335.6" textLength="16.8">23</text>
+<text class="t7" x="369.6" y="335.6">}</text>
+<text class="t5" x="344.4" y="352.6" textLength="16.8">24</text>
+<text class="t5" x="344.4" y="369.6" textLength="16.8">25</text>
+<text class="t11" x="369.6" y="369.6" textLength="16.8">//</text>
+<text class="t21" x="394.8" y="369.6" textLength="33.6">TODO</text>
+<text class="t22" x="428.4" y="369.6">:</text>
+<text class="t23" x="445.2" y="369.6" textLength="193.2">rate-limit this handler</text>
+<text class="t4" x="25.2" y="420.6" textLength="92.4">vega · test</text>
+<text class="t5" x="134.4" y="420.6">·</text>
+<text class="t29" x="168" y="420.6" textLength="50.4">passed</text>
+<text class="t34" x="0" y="437.6" textLength="16.8">ok</text>
+<text class="t7" x="67.2" y="437.6" textLength="84">orbit/vega</text>
+<text class="t7" x="201.6" y="437.6" textLength="50.4">0.515s</text>
+<text class="t7" x="0" y="471.6" textLength="151.2">[Process exited 0]</text>
+<text class="t24" x="8.4" y="590.6" textLength="67.2">TERMINAL</text>
+<text class="t4" x="100.8" y="590.6" textLength="33.6">Task</text>
+<text class="t5" x="151.2" y="590.6" textLength="92.4">vega · test</text>
+<use href="#i0" x="25.2" y="12.6" class="t0"/>
+<use href="#i1" x="109.2" y="12.6" class="t1"/>
+<use href="#i0" x="235.2" y="12.6" class="t0"/>
+<use href="#i1" x="336" y="12.6" class="t1"/>
+<use href="#i26" x="495.6" y="12.6" class="t7"/>
+<use href="#i2" x="8.4" y="29.6" class="t6"/>
+<use href="#i8" x="75.6" y="29.6" class="t13"/>
+<use href="#i4" x="487.2" y="29.6" class="t8"/>
+<use href="#i5" x="722.4" y="29.6" class="t6"/>
+<use href="#i5" x="1092" y="29.6" class="t12"/>
+<use href="#i6" x="8.4" y="46.6" class="t5"/>
+<use href="#i14" x="75.6" y="46.6" class="t13"/>
+<use href="#i7" x="8.4" y="63.6" class="t5"/>
+<use href="#i8" x="92.4" y="63.6" class="t13"/>
+<use href="#i10" x="109.2" y="63.6" class="t5"/>
+<use href="#i9" x="8.4" y="80.6" class="t5"/>
+<use href="#i8" x="92.4" y="80.6" class="t13"/>
+<use href="#i10" x="109.2" y="80.6" class="t5"/>
+<use href="#i4" x="235.2" y="80.6" class="t10"/>
+<use href="#i11" x="8.4" y="97.6" class="t5"/>
+<use href="#i14" x="92.4" y="97.6" class="t13"/>
+<use href="#i10" x="109.2" y="97.6" class="t6"/>
+<use href="#i4" x="235.2" y="97.6" class="t10"/>
+<use href="#i12" x="8.4" y="114.6" class="t5"/>
+<use href="#i8" x="109.2" y="114.6" class="t13"/>
+<use href="#i13" x="8.4" y="131.6" class="t5"/>
+<use href="#i18" x="109.2" y="131.6" class="t5"/>
+<use href="#i15" x="8.4" y="148.6" class="t5"/>
+<use href="#i19" x="109.2" y="148.6" class="t5"/>
+<use href="#i16" x="8.4" y="165.6" class="t5"/>
+<use href="#i1" x="109.2" y="165.6" class="t5"/>
+<use href="#i17" x="8.4" y="182.6" class="t5"/>
+<use href="#i1" x="109.2" y="182.6" class="t5"/>
+<use href="#i20" x="109.2" y="199.6" class="t5"/>
+<use href="#i21" x="75.6" y="216.6" class="t5"/>
+<use href="#i18" x="75.6" y="233.6" class="t5"/>
+<use href="#i1" x="75.6" y="250.6" class="t5"/>
+<use href="#i18" x="75.6" y="267.6" class="t5"/>
+<use href="#i27" x="8.4" y="420.6" class="t7"/>
+<use href="#i28" x="151.2" y="420.6" class="t29"/>
+<path d="M0,15.5h470.4" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M470.4,15.5h33.6" stroke="#0a7aca" stroke-width="1"/>
+<path d="M512.4,15.5h109.2" stroke="#0a7aca" stroke-width="1"/>
+<path d="M621.6,15.5h554.4" stroke="#2b2b2b" stroke-width="1"/>
+<rect class="f16" x="0" y="442" width="8.4" height="17"/>
+</g>
+<rect class="key" x="16" y="686" width="58" height="24" rx="5"/><text class="kt" x="45" y="702.5" text-anchor="middle">space</text><rect class="key" x="79" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="91.2" y="702.5" text-anchor="middle">r</text><rect class="key" x="108.4" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="120.6" y="702.5" text-anchor="middle">t</text><text class="cap" x="146.8" y="703">tasks from the active repo's tasks.json, with a pass or fail banner</text>
+</g>
+<g class="sc k8">
+<g transform="translate(14,48)">
+<rect class="f0" x="-14" y="-14" width="1204" height="640"/>
+<rect class="f1" x="0" y="17" width="42" height="561"/>
+<rect class="f1" x="0" y="595" width="1176" height="17"/>
+<rect class="f1" x="50.4" y="17" width="252" height="238"/>
+<rect class="f1" x="50.4" y="272" width="252" height="306"/>
+<rect class="f1" x="67.2" y="578" width="1066.8" height="17"/>
+<rect class="f1" x="84" y="0" width="126" height="17"/>
+<rect class="f1" x="310.8" y="0" width="327.6" height="17"/>
+<rect class="f1" x="764.4" y="0" width="411.6" height="17"/>
+<rect class="f2" x="50.4" y="255" width="252" height="17"/>
+<rect class="f2" x="369.6" y="34" width="798" height="17"/>
+<rect class="f17" x="369.6" y="85" width="210" height="17"/>
+<rect class="f17" x="386.4" y="527" width="8.4" height="17"/>
+<rect class="f17" x="386.4" y="476" width="84" height="51"/>
+<rect class="f17" x="487.2" y="306" width="33.6" height="51"/>
+<rect class="f17" x="487.2" y="357" width="50.4" height="51"/>
+<rect class="f17" x="495.6" y="493" width="84" height="17"/>
+<rect class="f17" x="705.6" y="102" width="84" height="17"/>
+<rect class="f17" x="957.6" y="102" width="33.6" height="17"/>
+<rect class="f4" x="0" y="578" width="67.2" height="17"/>
+<rect class="f4" x="1134" y="578" width="42" height="17"/>
+<rect class="f5" x="0" y="0" width="84" height="17"/>
+<rect class="f19" x="210" y="0" width="100.8" height="17"/>
+<rect class="f6" x="45.7" y="17" width="1" height="561"/>
+<rect class="f6" x="62.5" y="136" width="1" height="153"/>
+<rect class="f6" x="79.3" y="136" width="1" height="43"/>
+<rect class="f6" x="79.3" y="144" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="161" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="178" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="187" width="1" height="94"/>
+<rect class="f6" x="96.1" y="195" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="212" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="229" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="246" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="263" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="280" width="4.7" height="1"/>
+<rect class="f6" x="306.1" y="17" width="1" height="561"/>
+<rect class="f7" x="0" y="17" width="2.1" height="17"/>
+<rect class="f4" x="369.6" y="297" width="588" height="1"/>
+<rect class="f4" x="373.3" y="272" width="1" height="136"/>
+<rect class="f4" x="474.1" y="272" width="1" height="136"/>
+<rect class="f4" x="549.7" y="272" width="1" height="136"/>
+<rect class="f4" x="608.5" y="272" width="1" height="136"/>
+<rect class="f4" x="952.9" y="272" width="1" height="136"/>
+<rect class="f9" x="314.5" y="51" width="1" height="170"/>
+<text class="t2" x="8.4" y="12.6">¹</text>
+<text class="t2" x="42" y="12.6" textLength="33.6">vega</text>
+<text class="t12" x="92.4" y="12.6">¹</text>
+<text class="t28" x="126" y="12.6" textLength="58.8">main.go</text>
+<text class="t12" x="193.2" y="12.6">×</text>
+<text class="t2" x="218.4" y="12.6">²</text>
+<text class="t2" x="252" y="12.6" textLength="50.4">nebula</text>
+<text class="t12" x="319.2" y="12.6">¹</text>
+<text class="t33" x="352.8" y="12.6" textLength="75.6">nebula.go</text>
+<text class="t12" x="436.8" y="12.6">×</text>
+<text class="t12" x="478.8" y="12.6">¹</text>
+<text class="t5" x="520.8" y="12.6" textLength="92.4">vega · test</text>
+<text class="t12" x="621.6" y="12.6">×</text>
+<text class="t3" x="646.8" y="12.6">²</text>
+<text class="t4" x="680.4" y="12.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="747.6" y="12.6">×</text>
+<text class="t4" x="75.6" y="29.6" textLength="42">orbit</text>
+<text class="t9" x="319.2" y="29.6" textLength="100.8">orbit › vega</text>
+<text class="t10" x="428.4" y="29.6" textLength="50.4">master</text>
+<text class="t8" x="495.6" y="29.6">1</text>
+<text class="t4" x="529.2" y="29.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="67.2" y="46.6" textLength="58.8">~/orbit</text>
+<text class="t5" x="310.8" y="46.6">-</text>
+<text class="t4" x="352.8" y="46.6">1</text>
+<text class="t14" x="386.4" y="46.6" textLength="268.8">🛰 orbit — a multi-repo workspace</text>
+<text class="t14" x="92.4" y="63.6" textLength="84">.workspace</text>
+<text class="t5" x="352.8" y="63.6">2</text>
+<text class="t4" x="109.2" y="80.6" textLength="50.4">deploy</text>
+<text class="t11" x="176.4" y="80.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="80.6">3</text>
+<text class="t7" x="369.6" y="80.6" textLength="352.8">Several git repos under one workspace (see</text>
+<text class="t14" x="92.4" y="97.6" textLength="75.6">frontends</text>
+<text class="t5" x="352.8" y="97.6">4</text>
+<text class="t15" x="369.6" y="97.6" textLength="210">.workspace/workspace.json</text>
+<text class="t7" x="579.6" y="97.6" textLength="142.8">), grouped like a</text>
+<text class="t14" x="92.4" y="114.6" textLength="67.2">packages</text>
+<text class="t5" x="352.8" y="114.6">5</text>
+<text class="t7" x="369.6" y="114.6" textLength="327.6">real monorepo. Toggle this preview with</text>
+<text class="t15" x="705.6" y="114.6" textLength="84">&lt;leader&gt;mp</text>
+<text class="t7" x="789.6" y="114.6" textLength="159.6">; follow links with</text>
+<text class="t15" x="957.6" y="114.6" textLength="33.6">&lt;CR&gt;</text>
+<text class="t7" x="991.2" y="114.6">.</text>
+<text class="t14" x="92.4" y="131.6" textLength="67.2">services</text>
+<text class="t5" x="352.8" y="131.6">6</text>
+<text class="t4" x="126" y="148.6" textLength="33.6">lyra</text>
+<text class="t11" x="176.4" y="148.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="148.6">7</text>
+<text class="t14" x="386.4" y="148.6" textLength="33.6">NOTE</text>
+<text class="t17" x="126" y="165.6" textLength="33.6">nova</text>
+<text class="t11" x="176.4" y="165.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="165.6">1</text>
+<text class="t5" x="352.8" y="165.6">8</text>
+<text class="t35" x="369.6" y="165.6" textLength="638.4">&gt; The file tree shows each repo as its own root with its own git status. One</text>
+<text class="t9" x="126" y="182.6" textLength="33.6">vega</text>
+<text class="t11" x="176.4" y="182.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="182.6">1</text>
+<text class="t5" x="352.8" y="182.6">9</text>
+<text class="t35" x="369.6" y="182.6" textLength="75.6">&gt; repo is</text>
+<text class="t36" x="453.6" y="182.6" textLength="50.4">active</text>
+<text class="t35" x="512.4" y="182.6" textLength="487.2">at a time — Git, find, tasks and Claude all target it; the</text>
+<text class="t14" x="126" y="199.6" textLength="134.4">.claude/commands</text>
+<text class="t5" x="344.4" y="199.6" textLength="16.8">10</text>
+<text class="t35" x="369.6" y="199.6" textLength="327.6">&gt; highlight follows the file you're in.</text>
+<text class="t7" x="126" y="216.6" textLength="75.6">CLAUDE.md</text>
+<text class="t5" x="344.4" y="216.6" textLength="16.8">11</text>
+<text class="t7" x="126" y="233.6" textLength="50.4">go.mod</text>
+<text class="t7" x="126" y="250.6" textLength="126">handler_test.go</text>
+<text class="t5" x="310.8" y="250.6">-</text>
+<text class="t5" x="344.4" y="250.6" textLength="16.8">12</text>
+<text class="t9" x="386.4" y="250.6" textLength="42">Repos</text>
+<text class="t18" x="126" y="267.6" textLength="58.8">main.go</text>
+<text class="t5" x="310.8" y="267.6">2</text>
+<text class="t5" x="344.4" y="267.6" textLength="16.8">13</text>
+<text class="t7" x="126" y="284.6" textLength="84">tasks.json</text>
+<text class="t5" x="310.8" y="284.6">2</text>
+<text class="t5" x="344.4" y="284.6" textLength="16.8">14</text>
+<text class="t4" x="386.4" y="284.6" textLength="42">Group</text>
+<text class="t4" x="487.2" y="284.6" textLength="33.6">Repo</text>
+<text class="t4" x="562.8" y="284.6" textLength="33.6">Lang</text>
+<text class="t4" x="621.6" y="284.6" textLength="33.6">Role</text>
+<text class="t7" x="92.4" y="301.6" textLength="84">.gitignore</text>
+<text class="t5" x="310.8" y="301.6">2</text>
+<text class="t5" x="344.4" y="301.6" textLength="16.8">15</text>
+<text class="t7" x="92.4" y="318.6" textLength="75.6">CLAUDE.md</text>
+<text class="t5" x="310.8" y="318.6">2</text>
+<text class="t5" x="344.4" y="318.6" textLength="16.8">16</text>
+<text class="t7" x="386.4" y="318.6" textLength="67.2">services</text>
+<text class="t15" x="487.2" y="318.6" textLength="33.6">vega</text>
+<text class="t7" x="562.8" y="318.6" textLength="16.8">Go</text>
+<text class="t7" x="621.6" y="318.6" textLength="319.2">HTTP greeting service (pinned, active)</text>
+<text class="t7" x="92.4" y="335.6" textLength="58.8">go.work</text>
+<text class="t5" x="310.8" y="335.6">2</text>
+<text class="t5" x="344.4" y="335.6" textLength="16.8">17</text>
+<text class="t7" x="386.4" y="335.6" textLength="67.2">services</text>
+<text class="t15" x="487.2" y="335.6" textLength="33.6">lyra</text>
+<text class="t7" x="562.8" y="335.6" textLength="16.8">Go</text>
+<text class="t7" x="621.6" y="335.6" textLength="126">averages scores</text>
+<text class="t7" x="92.4" y="352.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="310.8" y="352.6">2</text>
+<text class="t5" x="344.4" y="352.6" textLength="16.8">18</text>
+<text class="t7" x="386.4" y="352.6" textLength="67.2">services</text>
+<text class="t15" x="487.2" y="352.6" textLength="33.6">nova</text>
+<text class="t7" x="562.8" y="352.6" textLength="33.6">Rust</text>
+<text class="t7" x="621.6" y="352.6" textLength="176.4">formats notifications</text>
+<text class="t20" x="67.2" y="369.6" textLength="50.4">? help</text>
+<text class="t5" x="310.8" y="369.6">2</text>
+<text class="t5" x="344.4" y="369.6" textLength="16.8">19</text>
+<text class="t7" x="386.4" y="369.6" textLength="67.2">packages</text>
+<text class="t15" x="487.2" y="369.6" textLength="50.4">nebula</text>
+<text class="t7" x="562.8" y="369.6" textLength="16.8">Go</text>
+<text class="t7" x="621.6" y="369.6" textLength="302.4">shared lib the Go services depend on</text>
+<text class="t5" x="310.8" y="386.6">2</text>
+<text class="t5" x="344.4" y="386.6" textLength="16.8">20</text>
+<text class="t7" x="386.4" y="386.6" textLength="75.6">frontends</text>
+<text class="t15" x="487.2" y="386.6" textLength="50.4">aurora</text>
+<text class="t7" x="562.8" y="386.6" textLength="33.6">Rust</text>
+<text class="t7" x="621.6" y="386.6" textLength="168">renders the greeting</text>
+<text class="t5" x="310.8" y="403.6">2</text>
+<text class="t5" x="344.4" y="403.6" textLength="16.8">21</text>
+<text class="t7" x="386.4" y="403.6">—</text>
+<text class="t15" x="487.2" y="403.6" textLength="50.4">deploy</text>
+<text class="t7" x="562.8" y="403.6" textLength="33.6">yaml</text>
+<text class="t7" x="621.6" y="403.6" textLength="176.4">wires it all together</text>
+<text class="t5" x="310.8" y="420.6">2</text>
+<text class="t5" x="344.4" y="420.6" textLength="16.8">22</text>
+<text class="t5" x="310.8" y="454.6">-</text>
+<text class="t5" x="344.4" y="454.6" textLength="16.8">23</text>
+<text class="t9" x="386.4" y="454.6" textLength="235.2">Workspace — the set of repos</text>
+<text class="t5" x="310.8" y="471.6">2</text>
+<text class="t5" x="344.4" y="471.6" textLength="16.8">24</text>
+<text class="t5" x="310.8" y="488.6">2</text>
+<text class="t5" x="344.4" y="488.6" textLength="16.8">25</text>
+<text class="t15" x="386.4" y="488.6" textLength="84">&lt;leader&gt;wp</text>
+<text class="t7" x="478.8" y="488.6" textLength="336">— repos overview (branches, dirty state)</text>
+<text class="t5" x="310.8" y="505.6">2</text>
+<text class="t5" x="344.4" y="505.6" textLength="16.8">26</text>
+<text class="t15" x="386.4" y="505.6" textLength="84">&lt;leader&gt;ws</text>
+<text class="t7" x="478.8" y="505.6">/</text>
+<text class="t15" x="495.6" y="505.6" textLength="84">&lt;leader&gt;wl</text>
+<text class="t7" x="588" y="505.6" textLength="218.4">— switch / list workspaces</text>
+<text class="t5" x="310.8" y="522.6">2</text>
+<text class="t5" x="344.4" y="522.6" textLength="16.8">27</text>
+<text class="t15" x="386.4" y="522.6" textLength="84">&lt;leader&gt;fR</text>
+<text class="t7" x="478.8" y="522.6" textLength="310.8">— live grep scoped to the active repo</text>
+<text class="t5" x="310.8" y="539.6">2</text>
+<text class="t5" x="344.4" y="539.6" textLength="16.8">28</text>
+<text class="t15" x="386.4" y="539.6">F</text>
+<text class="t7" x="403.2" y="539.6" textLength="554.4">in the source-control panel — fast-forward-pull every repo at once</text>
+<text class="t5" x="310.8" y="556.6">2</text>
+<text class="t5" x="344.4" y="556.6" textLength="16.8">29</text>
+<text class="t24" x="8.4" y="590.6" textLength="50.4">NORMAL</text>
+<text class="t4" x="75.6" y="590.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="1016.4" y="590.6" textLength="67.2">markdown</text>
+<text class="t5" x="1100.4" y="590.6" textLength="16.8">2%</text>
+<text class="t24" x="1142.4" y="590.6" textLength="25.2">1:3</text>
+<use href="#i0" x="25.2" y="12.6" class="t0"/>
+<use href="#i1" x="109.2" y="12.6" class="t1"/>
+<use href="#i0" x="235.2" y="12.6" class="t0"/>
+<use href="#i1" x="336" y="12.6" class="t1"/>
+<use href="#i26" x="495.6" y="12.6" class="t5"/>
+<use href="#i18" x="663.6" y="12.6" class="t7"/>
+<use href="#i2" x="8.4" y="29.6" class="t6"/>
+<use href="#i3" x="58.8" y="29.6" class="t7"/>
+<use href="#i4" x="487.2" y="29.6" class="t8"/>
+<use href="#i5" x="604.8" y="29.6" class="t6"/>
+<use href="#i6" x="8.4" y="46.6" class="t5"/>
+<use href="#i29" x="369.6" y="46.6" class="t13"/>
+<use href="#i7" x="8.4" y="63.6" class="t5"/>
+<use href="#i8" x="75.6" y="63.6" class="t13"/>
+<use href="#i9" x="8.4" y="80.6" class="t5"/>
+<use href="#i8" x="75.6" y="80.6" class="t13"/>
+<use href="#i10" x="92.4" y="80.6" class="t5"/>
+<use href="#i11" x="8.4" y="97.6" class="t5"/>
+<use href="#i8" x="75.6" y="97.6" class="t13"/>
+<use href="#i12" x="8.4" y="114.6" class="t5"/>
+<use href="#i8" x="75.6" y="114.6" class="t13"/>
+<use href="#i13" x="8.4" y="131.6" class="t5"/>
+<use href="#i14" x="75.6" y="131.6" class="t13"/>
+<use href="#i15" x="8.4" y="148.6" class="t5"/>
+<use href="#i8" x="92.4" y="148.6" class="t13"/>
+<use href="#i10" x="109.2" y="148.6" class="t5"/>
+<use href="#i30" x="369.6" y="148.6" class="t13"/>
+<use href="#i16" x="8.4" y="165.6" class="t5"/>
+<use href="#i8" x="92.4" y="165.6" class="t13"/>
+<use href="#i10" x="109.2" y="165.6" class="t5"/>
+<use href="#i4" x="235.2" y="165.6" class="t10"/>
+<use href="#i17" x="8.4" y="182.6" class="t5"/>
+<use href="#i14" x="92.4" y="182.6" class="t13"/>
+<use href="#i10" x="109.2" y="182.6" class="t6"/>
+<use href="#i4" x="235.2" y="182.6" class="t10"/>
+<use href="#i8" x="109.2" y="199.6" class="t13"/>
+<use href="#i18" x="109.2" y="216.6" class="t5"/>
+<use href="#i19" x="109.2" y="233.6" class="t5"/>
+<use href="#i1" x="109.2" y="250.6" class="t5"/>
+<use href="#i31" x="369.6" y="250.6" class="t6"/>
+<use href="#i1" x="109.2" y="267.6" class="t5"/>
+<use href="#i20" x="109.2" y="284.6" class="t5"/>
+<use href="#i21" x="75.6" y="301.6" class="t5"/>
+<use href="#i18" x="75.6" y="318.6" class="t5"/>
+<use href="#i1" x="75.6" y="335.6" class="t5"/>
+<use href="#i18" x="75.6" y="352.6" class="t5"/>
+<use href="#i31" x="369.6" y="454.6" class="t6"/>
+<use href="#i32" x="369.6" y="488.6" class="t5"/>
+<use href="#i32" x="369.6" y="505.6" class="t5"/>
+<use href="#i32" x="369.6" y="522.6" class="t5"/>
+<use href="#i32" x="369.6" y="539.6" class="t5"/>
+<path d="M0,15.5h504" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M512.4,15.5h126" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M638.4,15.5h109.2" stroke="#0a7aca" stroke-width="1"/>
+<path d="M747.6,15.5h428.4" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M369.6,100.5h210" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,321.5h33.6" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,338.5h33.6" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,355.5h33.6" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,372.5h50.4" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,389.5h50.4" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,406.5h50.4" stroke="#c586c0" stroke-width="1"/>
+<rect class="f4" x="386.4" y="34" width="8.4" height="17"/>
+<text class="t37" x="386.4" y="46.6">🛰</text>
+</g>
+<rect class="key" x="16" y="686" width="58" height="24" rx="5"/><text class="kt" x="45" y="702.5" text-anchor="middle">space</text><rect class="key" x="79" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="91.2" y="702.5" text-anchor="middle">f</text><rect class="key" x="108.4" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="120.6" y="702.5" text-anchor="middle">f</text><text class="cap" x="146.8" y="703">markdown renders in place: callouts, tables, task lists, links</text>
+</g>
+<g class="sc k9">
+<g transform="translate(14,48)">
+<rect class="f1" x="-14" y="-14" width="1204" height="640"/>
+<rect class="f0" x="42" y="17" width="8.4" height="391"/>
+<rect class="f0" x="302.4" y="34" width="67.2" height="17"/>
+<rect class="f0" x="302.4" y="85" width="67.2" height="17"/>
+<rect class="f0" x="302.4" y="306" width="184.8" height="102"/>
+<rect class="f0" x="302.4" y="102" width="403.2" height="17"/>
+<rect class="f0" x="302.4" y="17" width="873.6" height="17"/>
+<rect class="f0" x="302.4" y="51" width="873.6" height="34"/>
+<rect class="f0" x="302.4" y="119" width="873.6" height="187"/>
+<rect class="f0" x="520.8" y="306" width="655.2" height="51"/>
+<rect class="f0" x="537.6" y="357" width="638.4" height="51"/>
+<rect class="f0" x="579.6" y="85" width="596.4" height="17"/>
+<rect class="f0" x="638.4" y="0" width="126" height="17"/>
+<rect class="f0" x="789.6" y="102" width="168" height="17"/>
+<rect class="f0" x="991.2" y="102" width="184.8" height="17"/>
+<rect class="f2" x="50.4" y="255" width="252" height="17"/>
+<rect class="f2" x="369.6" y="34" width="798" height="17"/>
+<rect class="f17" x="369.6" y="85" width="210" height="17"/>
+<rect class="f17" x="487.2" y="306" width="33.6" height="51"/>
+<rect class="f17" x="487.2" y="357" width="50.4" height="51"/>
+<rect class="f17" x="705.6" y="102" width="84" height="17"/>
+<rect class="f17" x="957.6" y="102" width="33.6" height="17"/>
+<rect class="f4" x="0" y="578" width="67.2" height="17"/>
+<rect class="f4" x="1134" y="578" width="42" height="17"/>
+<rect class="f5" x="0" y="0" width="84" height="17"/>
+<rect class="f19" x="210" y="0" width="100.8" height="17"/>
+<rect class="f6" x="45.7" y="17" width="1" height="391"/>
+<rect class="f6" x="62.5" y="136" width="1" height="153"/>
+<rect class="f6" x="79.3" y="136" width="1" height="43"/>
+<rect class="f6" x="79.3" y="144" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="161" width="4.7" height="1"/>
+<rect class="f6" x="79.3" y="178" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="187" width="1" height="94"/>
+<rect class="f6" x="96.1" y="195" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="212" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="229" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="246" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="263" width="4.7" height="1"/>
+<rect class="f6" x="96.1" y="280" width="4.7" height="1"/>
+<rect class="f6" x="306.1" y="17" width="1" height="391"/>
+<rect class="f7" x="0" y="17" width="2.1" height="17"/>
+<rect class="f4" x="369.6" y="297" width="588" height="1"/>
+<rect class="f4" x="373.3" y="272" width="1" height="136"/>
+<rect class="f4" x="474.1" y="272" width="1" height="136"/>
+<rect class="f4" x="549.7" y="272" width="1" height="136"/>
+<rect class="f4" x="608.5" y="272" width="1" height="136"/>
+<rect class="f4" x="952.9" y="272" width="1" height="136"/>
+<rect class="f8" x="3.7" y="425" width="1" height="136"/>
+<rect class="f8" x="8.4" y="569" width="1159.2" height="1"/>
+<rect class="f8" x="109.2" y="416" width="1058.4" height="1"/>
+<rect class="f8" x="1171.3" y="425" width="1" height="136"/>
+<rect class="f9" x="314.5" y="51" width="1" height="170"/>
+<path class="s0" d="M4.2,425V420.7A4.2,4.2 0 0 1 8.4,416.5H8.4"/>
+<path class="s0" d="M1167.6,416.5H1167.6A4.2,4.2 0 0 1 1171.8,420.7V425"/>
+<path class="s0" d="M4.2,561V565.3A4.2,4.2 0 0 0 8.4,569.5H8.4"/>
+<path class="s0" d="M1167.6,569.5H1167.6A4.2,4.2 0 0 0 1171.8,565.3V561"/>
+<text class="t2" x="8.4" y="12.6">¹</text>
+<text class="t2" x="42" y="12.6" textLength="33.6">vega</text>
+<text class="t12" x="92.4" y="12.6">¹</text>
+<text class="t28" x="126" y="12.6" textLength="58.8">main.go</text>
+<text class="t12" x="193.2" y="12.6">×</text>
+<text class="t2" x="218.4" y="12.6">²</text>
+<text class="t2" x="252" y="12.6" textLength="50.4">nebula</text>
+<text class="t12" x="319.2" y="12.6">¹</text>
+<text class="t33" x="352.8" y="12.6" textLength="75.6">nebula.go</text>
+<text class="t12" x="436.8" y="12.6">×</text>
+<text class="t12" x="478.8" y="12.6">¹</text>
+<text class="t5" x="520.8" y="12.6" textLength="92.4">vega · test</text>
+<text class="t12" x="621.6" y="12.6">×</text>
+<text class="t3" x="646.8" y="12.6">²</text>
+<text class="t4" x="680.4" y="12.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="747.6" y="12.6">×</text>
+<text class="t4" x="75.6" y="29.6" textLength="42">orbit</text>
+<text class="t9" x="319.2" y="29.6" textLength="100.8">orbit › vega</text>
+<text class="t10" x="428.4" y="29.6" textLength="50.4">master</text>
+<text class="t8" x="495.6" y="29.6">1</text>
+<text class="t4" x="529.2" y="29.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="67.2" y="46.6" textLength="58.8">~/orbit</text>
+<text class="t5" x="310.8" y="46.6">-</text>
+<text class="t4" x="352.8" y="46.6">1</text>
+<text class="t14" x="386.4" y="46.6" textLength="268.8">🛰 orbit — a multi-repo workspace</text>
+<text class="t14" x="92.4" y="63.6" textLength="84">.workspace</text>
+<text class="t5" x="352.8" y="63.6">2</text>
+<text class="t4" x="109.2" y="80.6" textLength="50.4">deploy</text>
+<text class="t11" x="176.4" y="80.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="80.6">3</text>
+<text class="t7" x="369.6" y="80.6" textLength="352.8">Several git repos under one workspace (see</text>
+<text class="t14" x="92.4" y="97.6" textLength="75.6">frontends</text>
+<text class="t5" x="352.8" y="97.6">4</text>
+<text class="t15" x="369.6" y="97.6" textLength="210">.workspace/workspace.json</text>
+<text class="t7" x="579.6" y="97.6" textLength="142.8">), grouped like a</text>
+<text class="t14" x="92.4" y="114.6" textLength="67.2">packages</text>
+<text class="t5" x="352.8" y="114.6">5</text>
+<text class="t7" x="369.6" y="114.6" textLength="327.6">real monorepo. Toggle this preview with</text>
+<text class="t15" x="705.6" y="114.6" textLength="84">&lt;leader&gt;mp</text>
+<text class="t7" x="789.6" y="114.6" textLength="159.6">; follow links with</text>
+<text class="t15" x="957.6" y="114.6" textLength="33.6">&lt;CR&gt;</text>
+<text class="t7" x="991.2" y="114.6">.</text>
+<text class="t14" x="92.4" y="131.6" textLength="67.2">services</text>
+<text class="t5" x="352.8" y="131.6">6</text>
+<text class="t4" x="126" y="148.6" textLength="33.6">lyra</text>
+<text class="t11" x="176.4" y="148.6" textLength="50.4">master</text>
+<text class="t5" x="352.8" y="148.6">7</text>
+<text class="t14" x="386.4" y="148.6" textLength="33.6">NOTE</text>
+<text class="t17" x="126" y="165.6" textLength="33.6">nova</text>
+<text class="t11" x="176.4" y="165.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="165.6">1</text>
+<text class="t5" x="352.8" y="165.6">8</text>
+<text class="t35" x="369.6" y="165.6" textLength="638.4">&gt; The file tree shows each repo as its own root with its own git status. One</text>
+<text class="t9" x="126" y="182.6" textLength="33.6">vega</text>
+<text class="t11" x="176.4" y="182.6" textLength="50.4">master</text>
+<text class="t11" x="243.6" y="182.6">1</text>
+<text class="t5" x="352.8" y="182.6">9</text>
+<text class="t35" x="369.6" y="182.6" textLength="75.6">&gt; repo is</text>
+<text class="t36" x="453.6" y="182.6" textLength="50.4">active</text>
+<text class="t35" x="512.4" y="182.6" textLength="487.2">at a time — Git, find, tasks and Claude all target it; the</text>
+<text class="t14" x="126" y="199.6" textLength="134.4">.claude/commands</text>
+<text class="t5" x="344.4" y="199.6" textLength="16.8">10</text>
+<text class="t35" x="369.6" y="199.6" textLength="327.6">&gt; highlight follows the file you're in.</text>
+<text class="t7" x="126" y="216.6" textLength="75.6">CLAUDE.md</text>
+<text class="t5" x="344.4" y="216.6" textLength="16.8">11</text>
+<text class="t7" x="126" y="233.6" textLength="50.4">go.mod</text>
+<text class="t7" x="126" y="250.6" textLength="126">handler_test.go</text>
+<text class="t5" x="310.8" y="250.6">-</text>
+<text class="t5" x="344.4" y="250.6" textLength="16.8">12</text>
+<text class="t9" x="386.4" y="250.6" textLength="42">Repos</text>
+<text class="t18" x="126" y="267.6" textLength="58.8">main.go</text>
+<text class="t5" x="310.8" y="267.6">2</text>
+<text class="t5" x="344.4" y="267.6" textLength="16.8">13</text>
+<text class="t7" x="126" y="284.6" textLength="84">tasks.json</text>
+<text class="t5" x="310.8" y="284.6">2</text>
+<text class="t5" x="344.4" y="284.6" textLength="16.8">14</text>
+<text class="t4" x="386.4" y="284.6" textLength="42">Group</text>
+<text class="t4" x="487.2" y="284.6" textLength="33.6">Repo</text>
+<text class="t4" x="562.8" y="284.6" textLength="33.6">Lang</text>
+<text class="t4" x="621.6" y="284.6" textLength="33.6">Role</text>
+<text class="t7" x="92.4" y="301.6" textLength="84">.gitignore</text>
+<text class="t5" x="310.8" y="301.6">2</text>
+<text class="t5" x="344.4" y="301.6" textLength="16.8">15</text>
+<text class="t7" x="92.4" y="318.6" textLength="75.6">CLAUDE.md</text>
+<text class="t5" x="310.8" y="318.6">2</text>
+<text class="t5" x="344.4" y="318.6" textLength="16.8">16</text>
+<text class="t7" x="386.4" y="318.6" textLength="67.2">services</text>
+<text class="t15" x="487.2" y="318.6" textLength="33.6">vega</text>
+<text class="t7" x="562.8" y="318.6" textLength="16.8">Go</text>
+<text class="t7" x="621.6" y="318.6" textLength="319.2">HTTP greeting service (pinned, active)</text>
+<text class="t7" x="92.4" y="335.6" textLength="58.8">go.work</text>
+<text class="t5" x="310.8" y="335.6">2</text>
+<text class="t5" x="344.4" y="335.6" textLength="16.8">17</text>
+<text class="t7" x="386.4" y="335.6" textLength="67.2">services</text>
+<text class="t15" x="487.2" y="335.6" textLength="33.6">lyra</text>
+<text class="t7" x="562.8" y="335.6" textLength="16.8">Go</text>
+<text class="t7" x="621.6" y="335.6" textLength="126">averages scores</text>
+<text class="t7" x="92.4" y="352.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="310.8" y="352.6">2</text>
+<text class="t5" x="344.4" y="352.6" textLength="16.8">18</text>
+<text class="t7" x="386.4" y="352.6" textLength="67.2">services</text>
+<text class="t15" x="487.2" y="352.6" textLength="33.6">nova</text>
+<text class="t7" x="562.8" y="352.6" textLength="33.6">Rust</text>
+<text class="t7" x="621.6" y="352.6" textLength="176.4">formats notifications</text>
+<text class="t20" x="67.2" y="369.6" textLength="50.4">? help</text>
+<text class="t5" x="310.8" y="369.6">2</text>
+<text class="t5" x="344.4" y="369.6" textLength="16.8">19</text>
+<text class="t7" x="386.4" y="369.6" textLength="67.2">packages</text>
+<text class="t15" x="487.2" y="369.6" textLength="50.4">nebula</text>
+<text class="t7" x="562.8" y="369.6" textLength="16.8">Go</text>
+<text class="t7" x="621.6" y="369.6" textLength="302.4">shared lib the Go services depend on</text>
+<text class="t5" x="310.8" y="386.6">2</text>
+<text class="t5" x="344.4" y="386.6" textLength="16.8">20</text>
+<text class="t7" x="386.4" y="386.6" textLength="75.6">frontends</text>
+<text class="t15" x="487.2" y="386.6" textLength="50.4">aurora</text>
+<text class="t7" x="562.8" y="386.6" textLength="33.6">Rust</text>
+<text class="t7" x="621.6" y="386.6" textLength="168">renders the greeting</text>
+<text class="t5" x="310.8" y="403.6">2</text>
+<text class="t5" x="344.4" y="403.6" textLength="16.8">21</text>
+<text class="t7" x="386.4" y="403.6">—</text>
+<text class="t15" x="487.2" y="403.6" textLength="50.4">deploy</text>
+<text class="t7" x="562.8" y="403.6" textLength="33.6">yaml</text>
+<text class="t7" x="621.6" y="403.6" textLength="176.4">wires it all together</text>
+<text class="t4" x="16.8" y="420.6" textLength="42">space</text>
+<text class="t5" x="67.2" y="420.6" textLength="33.6">· 23</text>
+<text class="t9" x="16.8" y="437.6">?</text>
+<text class="t7" x="50.4" y="437.6" textLength="142.8">Keymap cheatsheet</text>
+<text class="t14" x="319.2" y="437.6">c</text>
+<text class="t7" x="352.8" y="437.6" textLength="58.8">+Claude</text>
+<text class="t14" x="621.6" y="437.6">d</text>
+<text class="t7" x="655.2" y="437.6" textLength="50.4">+Debug</text>
+<text class="t9" x="16.8" y="454.6">E</text>
+<text class="t7" x="50.4" y="454.6" textLength="184.8">Focus the activity bar</text>
+<text class="t9" x="319.2" y="454.6">e</text>
+<text class="t7" x="352.8" y="454.6" textLength="243.6">Toggle sidebar (activity bar)</text>
+<text class="t14" x="621.6" y="454.6">f</text>
+<text class="t7" x="655.2" y="454.6" textLength="92.4">+Find/Files</text>
+<text class="t14" x="16.8" y="471.6">g</text>
+<text class="t7" x="50.4" y="471.6" textLength="33.6">+Git</text>
+<text class="t14" x="319.2" y="471.6">j</text>
+<text class="t7" x="352.8" y="471.6" textLength="109.2">+Jump to mark</text>
+<text class="t14" x="621.6" y="471.6">l</text>
+<text class="t7" x="655.2" y="471.6" textLength="33.6">+LSP</text>
+<text class="t9" x="16.8" y="488.6">M</text>
+<text class="t7" x="50.4" y="488.6" textLength="142.8">Marks: show panel</text>
+<text class="t14" x="319.2" y="488.6">m</text>
+<text class="t7" x="352.8" y="488.6" textLength="50.4">+Marks</text>
+<text class="t9" x="621.6" y="488.6">N</text>
+<text class="t7" x="655.2" y="488.6" textLength="184.8">Notifications: history</text>
+<text class="t9" x="16.8" y="505.6">P</text>
+<text class="t7" x="50.4" y="505.6" textLength="126">Command palette</text>
+<text class="t9" x="319.2" y="505.6">Q</text>
+<text class="t7" x="352.8" y="505.6" textLength="67.2">Quit all</text>
+<text class="t9" x="621.6" y="505.6">q</text>
+<text class="t7" x="655.2" y="505.6" textLength="33.6">Quit</text>
+<text class="t9" x="16.8" y="522.6">R</text>
+<text class="t7" x="50.4" y="522.6" textLength="159.6">Tasks: pick and run</text>
+<text class="t14" x="319.2" y="522.6">r</text>
+<text class="t7" x="352.8" y="522.6" textLength="75.6">+Run/Test</text>
+<text class="t14" x="621.6" y="522.6">s</text>
+<text class="t7" x="655.2" y="522.6" textLength="58.8">+Search</text>
+<text class="t14" x="16.8" y="539.6">t</text>
+<text class="t7" x="50.4" y="539.6" textLength="42">+Tabs</text>
+<text class="t14" x="319.2" y="539.6">u</text>
+<text class="t7" x="352.8" y="539.6" textLength="67.2">+Toggles</text>
+<text class="t14" x="621.6" y="539.6">w</text>
+<text class="t7" x="655.2" y="539.6" textLength="84">+Workspace</text>
+<text class="t14" x="16.8" y="556.6">x</text>
+<text class="t7" x="50.4" y="556.6" textLength="58.8">+Panels</text>
+<text class="t9" x="319.2" y="556.6">z</text>
+<text class="t7" x="352.8" y="556.6" textLength="151.2">Zen / reading mode</text>
+<text class="t24" x="8.4" y="590.6" textLength="50.4">NORMAL</text>
+<text class="t4" x="75.6" y="590.6" textLength="58.8">TOUR.md</text>
+<text class="t5" x="1016.4" y="590.6" textLength="67.2">markdown</text>
+<text class="t5" x="1100.4" y="590.6" textLength="16.8">2%</text>
+<text class="t24" x="1142.4" y="590.6" textLength="25.2">1:3</text>
+<use href="#i0" x="25.2" y="12.6" class="t0"/>
+<use href="#i1" x="109.2" y="12.6" class="t1"/>
+<use href="#i0" x="235.2" y="12.6" class="t0"/>
+<use href="#i1" x="336" y="12.6" class="t1"/>
+<use href="#i26" x="495.6" y="12.6" class="t5"/>
+<use href="#i18" x="663.6" y="12.6" class="t7"/>
+<use href="#i2" x="8.4" y="29.6" class="t6"/>
+<use href="#i3" x="58.8" y="29.6" class="t7"/>
+<use href="#i4" x="487.2" y="29.6" class="t8"/>
+<use href="#i5" x="604.8" y="29.6" class="t6"/>
+<use href="#i6" x="8.4" y="46.6" class="t5"/>
+<use href="#i29" x="369.6" y="46.6" class="t13"/>
+<use href="#i7" x="8.4" y="63.6" class="t5"/>
+<use href="#i8" x="75.6" y="63.6" class="t13"/>
+<use href="#i9" x="8.4" y="80.6" class="t5"/>
+<use href="#i8" x="75.6" y="80.6" class="t13"/>
+<use href="#i10" x="92.4" y="80.6" class="t5"/>
+<use href="#i11" x="8.4" y="97.6" class="t5"/>
+<use href="#i8" x="75.6" y="97.6" class="t13"/>
+<use href="#i12" x="8.4" y="114.6" class="t5"/>
+<use href="#i8" x="75.6" y="114.6" class="t13"/>
+<use href="#i13" x="8.4" y="131.6" class="t5"/>
+<use href="#i14" x="75.6" y="131.6" class="t13"/>
+<use href="#i15" x="8.4" y="148.6" class="t5"/>
+<use href="#i8" x="92.4" y="148.6" class="t13"/>
+<use href="#i10" x="109.2" y="148.6" class="t5"/>
+<use href="#i30" x="369.6" y="148.6" class="t13"/>
+<use href="#i16" x="8.4" y="165.6" class="t5"/>
+<use href="#i8" x="92.4" y="165.6" class="t13"/>
+<use href="#i10" x="109.2" y="165.6" class="t5"/>
+<use href="#i4" x="235.2" y="165.6" class="t10"/>
+<use href="#i17" x="8.4" y="182.6" class="t5"/>
+<use href="#i14" x="92.4" y="182.6" class="t13"/>
+<use href="#i10" x="109.2" y="182.6" class="t6"/>
+<use href="#i4" x="235.2" y="182.6" class="t10"/>
+<use href="#i8" x="109.2" y="199.6" class="t13"/>
+<use href="#i18" x="109.2" y="216.6" class="t5"/>
+<use href="#i19" x="109.2" y="233.6" class="t5"/>
+<use href="#i1" x="109.2" y="250.6" class="t5"/>
+<use href="#i31" x="369.6" y="250.6" class="t6"/>
+<use href="#i1" x="109.2" y="267.6" class="t5"/>
+<use href="#i20" x="109.2" y="284.6" class="t5"/>
+<use href="#i21" x="75.6" y="301.6" class="t5"/>
+<use href="#i18" x="75.6" y="318.6" class="t5"/>
+<use href="#i1" x="75.6" y="335.6" class="t5"/>
+<use href="#i18" x="75.6" y="352.6" class="t5"/>
+<use href="#i33" x="33.6" y="437.6" class="t7"/>
+<use href="#i33" x="336" y="437.6" class="t7"/>
+<use href="#i33" x="638.4" y="437.6" class="t7"/>
+<use href="#i33" x="33.6" y="454.6" class="t7"/>
+<use href="#i33" x="336" y="454.6" class="t7"/>
+<use href="#i33" x="638.4" y="454.6" class="t7"/>
+<use href="#i33" x="33.6" y="471.6" class="t7"/>
+<use href="#i33" x="336" y="471.6" class="t7"/>
+<use href="#i33" x="638.4" y="471.6" class="t7"/>
+<use href="#i33" x="33.6" y="488.6" class="t7"/>
+<use href="#i33" x="336" y="488.6" class="t7"/>
+<use href="#i33" x="638.4" y="488.6" class="t7"/>
+<use href="#i33" x="33.6" y="505.6" class="t7"/>
+<use href="#i33" x="336" y="505.6" class="t7"/>
+<use href="#i33" x="638.4" y="505.6" class="t7"/>
+<use href="#i33" x="33.6" y="522.6" class="t7"/>
+<use href="#i33" x="336" y="522.6" class="t7"/>
+<use href="#i33" x="638.4" y="522.6" class="t7"/>
+<use href="#i33" x="33.6" y="539.6" class="t7"/>
+<use href="#i33" x="336" y="539.6" class="t7"/>
+<use href="#i33" x="638.4" y="539.6" class="t7"/>
+<use href="#i33" x="33.6" y="556.6" class="t7"/>
+<use href="#i33" x="336" y="556.6" class="t7"/>
+<path d="M0,15.5h504" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M512.4,15.5h126" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M638.4,15.5h109.2" stroke="#0a7aca" stroke-width="1"/>
+<path d="M747.6,15.5h428.4" stroke="#2b2b2b" stroke-width="1"/>
+<path d="M369.6,100.5h210" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,321.5h33.6" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,338.5h33.6" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,355.5h33.6" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,372.5h50.4" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,389.5h50.4" stroke="#c586c0" stroke-width="1"/>
+<path d="M487.2,406.5h50.4" stroke="#c586c0" stroke-width="1"/>
+<rect class="f4" x="386.4" y="34" width="8.4" height="17"/>
+<text class="t37" x="386.4" y="46.6">🛰</text>
+</g>
+<rect class="key" x="16" y="686" width="58" height="24" rx="5"/><text class="kt" x="45" y="702.5" text-anchor="middle">space</text><text class="cap" x="88" y="703">pause after space: every keymap, grouped</text>
+</g>
+<g class="sc k10">
+<g transform="translate(14,48)">
+<rect class="f23" x="-14" y="-14" width="1204" height="640"/>
+<rect class="f24" x="0" y="578" width="67.2" height="17"/>
+<rect class="f24" x="1134" y="578" width="42" height="17"/>
+<rect class="f25" x="50.4" y="255" width="252" height="17"/>
+<rect class="f25" x="369.6" y="34" width="798" height="17"/>
+<rect class="f26" x="369.6" y="85" width="210" height="17"/>
+<rect class="f26" x="386.4" y="527" width="8.4" height="17"/>
+<rect class="f26" x="386.4" y="476" width="84" height="51"/>
+<rect class="f26" x="487.2" y="306" width="33.6" height="51"/>
+<rect class="f26" x="487.2" y="357" width="50.4" height="51"/>
+<rect class="f26" x="495.6" y="493" width="84" height="17"/>
+<rect class="f26" x="705.6" y="102" width="84" height="17"/>
+<rect class="f26" x="957.6" y="102" width="33.6" height="17"/>
+<rect class="f5" x="0" y="0" width="84" height="17"/>
+<rect class="f27" x="0" y="17" width="42" height="561"/>
+<rect class="f27" x="0" y="595" width="1176" height="17"/>
+<rect class="f27" x="50.4" y="17" width="252" height="238"/>
+<rect class="f27" x="50.4" y="272" width="252" height="306"/>
+<rect class="f27" x="67.2" y="578" width="1066.8" height="17"/>
+<rect class="f27" x="84" y="0" width="126" height="17"/>
+<rect class="f27" x="310.8" y="0" width="327.6" height="17"/>
+<rect class="f27" x="764.4" y="0" width="411.6" height="17"/>
+<rect class="f19" x="210" y="0" width="100.8" height="17"/>
+<rect class="f24" x="369.6" y="297" width="588" height="1"/>
+<rect class="f24" x="373.3" y="272" width="1" height="136"/>
+<rect class="f24" x="474.1" y="272" width="1" height="136"/>
+<rect class="f24" x="549.7" y="272" width="1" height="136"/>
+<rect class="f24" x="608.5" y="272" width="1" height="136"/>
+<rect class="f24" x="952.9" y="272" width="1" height="136"/>
+<rect class="f28" x="0" y="17" width="2.1" height="17"/>
+<rect class="f29" x="314.5" y="51" width="1" height="170"/>
+<rect class="f30" x="45.7" y="17" width="1" height="561"/>
+<rect class="f30" x="62.5" y="136" width="1" height="153"/>
+<rect class="f30" x="79.3" y="136" width="1" height="43"/>
+<rect class="f30" x="79.3" y="144" width="4.7" height="1"/>
+<rect class="f30" x="79.3" y="161" width="4.7" height="1"/>
+<rect class="f30" x="79.3" y="178" width="4.7" height="1"/>
+<rect class="f30" x="96.1" y="187" width="1" height="94"/>
+<rect class="f30" x="96.1" y="195" width="4.7" height="1"/>
+<rect class="f30" x="96.1" y="212" width="4.7" height="1"/>
+<rect class="f30" x="96.1" y="229" width="4.7" height="1"/>
+<rect class="f30" x="96.1" y="246" width="4.7" height="1"/>
+<rect class="f30" x="96.1" y="263" width="4.7" height="1"/>
+<rect class="f30" x="96.1" y="280" width="4.7" height="1"/>
+<rect class="f30" x="306.1" y="17" width="1" height="561"/>
+<text class="t2" x="8.4" y="12.6">¹</text>
+<text class="t2" x="42" y="12.6" textLength="33.6">vega</text>
+<text class="t41" x="92.4" y="12.6">¹</text>
+<text class="t28" x="126" y="12.6" textLength="58.8">main.go</text>
+<text class="t41" x="193.2" y="12.6">×</text>
+<text class="t2" x="218.4" y="12.6">²</text>
+<text class="t2" x="252" y="12.6" textLength="50.4">nebula</text>
+<text class="t41" x="319.2" y="12.6">¹</text>
+<text class="t33" x="352.8" y="12.6" textLength="75.6">nebula.go</text>
+<text class="t41" x="436.8" y="12.6">×</text>
+<text class="t41" x="478.8" y="12.6">¹</text>
+<text class="t39" x="520.8" y="12.6" textLength="92.4">vega · test</text>
+<text class="t41" x="621.6" y="12.6">×</text>
+<text class="t42" x="646.8" y="12.6">²</text>
+<text class="t43" x="680.4" y="12.6" textLength="58.8">TOUR.md</text>
+<text class="t39" x="747.6" y="12.6">×</text>
+<text class="t43" x="75.6" y="29.6" textLength="42">orbit</text>
+<text class="t46" x="319.2" y="29.6" textLength="100.8">orbit › vega</text>
+<text class="t47" x="428.4" y="29.6" textLength="50.4">master</text>
+<text class="t45" x="495.6" y="29.6">1</text>
+<text class="t43" x="529.2" y="29.6" textLength="58.8">TOUR.md</text>
+<text class="t39" x="67.2" y="46.6" textLength="58.8">~/orbit</text>
+<text class="t39" x="310.8" y="46.6">-</text>
+<text class="t43" x="352.8" y="46.6">1</text>
+<text class="t49" x="386.4" y="46.6" textLength="268.8">🛰 orbit — a multi-repo workspace</text>
+<text class="t49" x="92.4" y="63.6" textLength="84">.workspace</text>
+<text class="t39" x="352.8" y="63.6">2</text>
+<text class="t43" x="109.2" y="80.6" textLength="50.4">deploy</text>
+<text class="t50" x="176.4" y="80.6" textLength="50.4">master</text>
+<text class="t39" x="352.8" y="80.6">3</text>
+<text class="t40" x="369.6" y="80.6" textLength="352.8">Several git repos under one workspace (see</text>
+<text class="t49" x="92.4" y="97.6" textLength="75.6">frontends</text>
+<text class="t39" x="352.8" y="97.6">4</text>
+<text class="t51" x="369.6" y="97.6" textLength="210">.workspace/workspace.json</text>
+<text class="t40" x="579.6" y="97.6" textLength="142.8">), grouped like a</text>
+<text class="t49" x="92.4" y="114.6" textLength="67.2">packages</text>
+<text class="t39" x="352.8" y="114.6">5</text>
+<text class="t40" x="369.6" y="114.6" textLength="327.6">real monorepo. Toggle this preview with</text>
+<text class="t51" x="705.6" y="114.6" textLength="84">&lt;leader&gt;mp</text>
+<text class="t40" x="789.6" y="114.6" textLength="159.6">; follow links with</text>
+<text class="t51" x="957.6" y="114.6" textLength="33.6">&lt;CR&gt;</text>
+<text class="t40" x="991.2" y="114.6">.</text>
+<text class="t49" x="92.4" y="131.6" textLength="67.2">services</text>
+<text class="t39" x="352.8" y="131.6">6</text>
+<text class="t43" x="126" y="148.6" textLength="33.6">lyra</text>
+<text class="t50" x="176.4" y="148.6" textLength="50.4">master</text>
+<text class="t39" x="352.8" y="148.6">7</text>
+<text class="t49" x="386.4" y="148.6" textLength="33.6">NOTE</text>
+<text class="t52" x="126" y="165.6" textLength="33.6">nova</text>
+<text class="t50" x="176.4" y="165.6" textLength="50.4">master</text>
+<text class="t50" x="243.6" y="165.6">1</text>
+<text class="t39" x="352.8" y="165.6">8</text>
+<text class="t53" x="369.6" y="165.6" textLength="638.4">&gt; The file tree shows each repo as its own root with its own git status. One</text>
+<text class="t46" x="126" y="182.6" textLength="33.6">vega</text>
+<text class="t50" x="176.4" y="182.6" textLength="50.4">master</text>
+<text class="t50" x="243.6" y="182.6">1</text>
+<text class="t39" x="352.8" y="182.6">9</text>
+<text class="t53" x="369.6" y="182.6" textLength="75.6">&gt; repo is</text>
+<text class="t54" x="453.6" y="182.6" textLength="50.4">active</text>
+<text class="t53" x="512.4" y="182.6" textLength="487.2">at a time — Git, find, tasks and Claude all target it; the</text>
+<text class="t49" x="126" y="199.6" textLength="134.4">.claude/commands</text>
+<text class="t39" x="344.4" y="199.6" textLength="16.8">10</text>
+<text class="t53" x="369.6" y="199.6" textLength="327.6">&gt; highlight follows the file you're in.</text>
+<text class="t40" x="126" y="216.6" textLength="75.6">CLAUDE.md</text>
+<text class="t39" x="344.4" y="216.6" textLength="16.8">11</text>
+<text class="t40" x="126" y="233.6" textLength="50.4">go.mod</text>
+<text class="t40" x="126" y="250.6" textLength="126">handler_test.go</text>
+<text class="t39" x="310.8" y="250.6">-</text>
+<text class="t39" x="344.4" y="250.6" textLength="16.8">12</text>
+<text class="t46" x="386.4" y="250.6" textLength="42">Repos</text>
+<text class="t55" x="126" y="267.6" textLength="58.8">main.go</text>
+<text class="t39" x="310.8" y="267.6">2</text>
+<text class="t39" x="344.4" y="267.6" textLength="16.8">13</text>
+<text class="t40" x="126" y="284.6" textLength="84">tasks.json</text>
+<text class="t39" x="310.8" y="284.6">2</text>
+<text class="t39" x="344.4" y="284.6" textLength="16.8">14</text>
+<text class="t43" x="386.4" y="284.6" textLength="42">Group</text>
+<text class="t43" x="487.2" y="284.6" textLength="33.6">Repo</text>
+<text class="t43" x="562.8" y="284.6" textLength="33.6">Lang</text>
+<text class="t43" x="621.6" y="284.6" textLength="33.6">Role</text>
+<text class="t40" x="92.4" y="301.6" textLength="84">.gitignore</text>
+<text class="t39" x="310.8" y="301.6">2</text>
+<text class="t39" x="344.4" y="301.6" textLength="16.8">15</text>
+<text class="t40" x="92.4" y="318.6" textLength="75.6">CLAUDE.md</text>
+<text class="t39" x="310.8" y="318.6">2</text>
+<text class="t39" x="344.4" y="318.6" textLength="16.8">16</text>
+<text class="t40" x="386.4" y="318.6" textLength="67.2">services</text>
+<text class="t51" x="487.2" y="318.6" textLength="33.6">vega</text>
+<text class="t40" x="562.8" y="318.6" textLength="16.8">Go</text>
+<text class="t40" x="621.6" y="318.6" textLength="319.2">HTTP greeting service (pinned, active)</text>
+<text class="t40" x="92.4" y="335.6" textLength="58.8">go.work</text>
+<text class="t39" x="310.8" y="335.6">2</text>
+<text class="t39" x="344.4" y="335.6" textLength="16.8">17</text>
+<text class="t40" x="386.4" y="335.6" textLength="67.2">services</text>
+<text class="t51" x="487.2" y="335.6" textLength="33.6">lyra</text>
+<text class="t40" x="562.8" y="335.6" textLength="16.8">Go</text>
+<text class="t40" x="621.6" y="335.6" textLength="126">averages scores</text>
+<text class="t40" x="92.4" y="352.6" textLength="58.8">TOUR.md</text>
+<text class="t39" x="310.8" y="352.6">2</text>
+<text class="t39" x="344.4" y="352.6" textLength="16.8">18</text>
+<text class="t40" x="386.4" y="352.6" textLength="67.2">services</text>
+<text class="t51" x="487.2" y="352.6" textLength="33.6">nova</text>
+<text class="t40" x="562.8" y="352.6" textLength="33.6">Rust</text>
+<text class="t40" x="621.6" y="352.6" textLength="176.4">formats notifications</text>
+<text class="t56" x="67.2" y="369.6" textLength="50.4">? help</text>
+<text class="t39" x="310.8" y="369.6">2</text>
+<text class="t39" x="344.4" y="369.6" textLength="16.8">19</text>
+<text class="t40" x="386.4" y="369.6" textLength="67.2">packages</text>
+<text class="t51" x="487.2" y="369.6" textLength="50.4">nebula</text>
+<text class="t40" x="562.8" y="369.6" textLength="16.8">Go</text>
+<text class="t40" x="621.6" y="369.6" textLength="302.4">shared lib the Go services depend on</text>
+<text class="t39" x="310.8" y="386.6">2</text>
+<text class="t39" x="344.4" y="386.6" textLength="16.8">20</text>
+<text class="t40" x="386.4" y="386.6" textLength="75.6">frontends</text>
+<text class="t51" x="487.2" y="386.6" textLength="50.4">aurora</text>
+<text class="t40" x="562.8" y="386.6" textLength="33.6">Rust</text>
+<text class="t40" x="621.6" y="386.6" textLength="168">renders the greeting</text>
+<text class="t39" x="310.8" y="403.6">2</text>
+<text class="t39" x="344.4" y="403.6" textLength="16.8">21</text>
+<text class="t40" x="386.4" y="403.6">—</text>
+<text class="t51" x="487.2" y="403.6" textLength="50.4">deploy</text>
+<text class="t40" x="562.8" y="403.6" textLength="33.6">yaml</text>
+<text class="t40" x="621.6" y="403.6" textLength="176.4">wires it all together</text>
+<text class="t39" x="310.8" y="420.6">2</text>
+<text class="t39" x="344.4" y="420.6" textLength="16.8">22</text>
+<text class="t39" x="310.8" y="454.6">-</text>
+<text class="t39" x="344.4" y="454.6" textLength="16.8">23</text>
+<text class="t46" x="386.4" y="454.6" textLength="235.2">Workspace — the set of repos</text>
+<text class="t39" x="310.8" y="471.6">2</text>
+<text class="t39" x="344.4" y="471.6" textLength="16.8">24</text>
+<text class="t39" x="310.8" y="488.6">2</text>
+<text class="t39" x="344.4" y="488.6" textLength="16.8">25</text>
+<text class="t51" x="386.4" y="488.6" textLength="84">&lt;leader&gt;wp</text>
+<text class="t40" x="478.8" y="488.6" textLength="336">— repos overview (branches, dirty state)</text>
+<text class="t39" x="310.8" y="505.6">2</text>
+<text class="t39" x="344.4" y="505.6" textLength="16.8">26</text>
+<text class="t51" x="386.4" y="505.6" textLength="84">&lt;leader&gt;ws</text>
+<text class="t40" x="478.8" y="505.6">/</text>
+<text class="t51" x="495.6" y="505.6" textLength="84">&lt;leader&gt;wl</text>
+<text class="t40" x="588" y="505.6" textLength="218.4">— switch / list workspaces</text>
+<text class="t39" x="310.8" y="522.6">2</text>
+<text class="t39" x="344.4" y="522.6" textLength="16.8">27</text>
+<text class="t51" x="386.4" y="522.6" textLength="84">&lt;leader&gt;fR</text>
+<text class="t40" x="478.8" y="522.6" textLength="310.8">— live grep scoped to the active repo</text>
+<text class="t39" x="310.8" y="539.6">2</text>
+<text class="t39" x="344.4" y="539.6" textLength="16.8">28</text>
+<text class="t51" x="386.4" y="539.6">F</text>
+<text class="t40" x="403.2" y="539.6" textLength="554.4">in the source-control panel — fast-forward-pull every repo at once</text>
+<text class="t39" x="310.8" y="556.6">2</text>
+<text class="t39" x="344.4" y="556.6" textLength="16.8">29</text>
+<text class="t57" x="8.4" y="590.6" textLength="50.4">NORMAL</text>
+<text class="t43" x="75.6" y="590.6" textLength="58.8">TOUR.md</text>
+<text class="t39" x="1016.4" y="590.6" textLength="67.2">markdown</text>
+<text class="t39" x="1100.4" y="590.6" textLength="16.8">2%</text>
+<text class="t57" x="1142.4" y="590.6" textLength="25.2">1:3</text>
+<use href="#i0" x="25.2" y="12.6" class="t0"/>
+<use href="#i1" x="109.2" y="12.6" class="t38"/>
+<use href="#i0" x="235.2" y="12.6" class="t0"/>
+<use href="#i1" x="336" y="12.6" class="t38"/>
+<use href="#i26" x="495.6" y="12.6" class="t39"/>
+<use href="#i18" x="663.6" y="12.6" class="t40"/>
+<use href="#i2" x="8.4" y="29.6" class="t44"/>
+<use href="#i3" x="58.8" y="29.6" class="t40"/>
+<use href="#i4" x="487.2" y="29.6" class="t45"/>
+<use href="#i5" x="604.8" y="29.6" class="t44"/>
+<use href="#i6" x="8.4" y="46.6" class="t39"/>
+<use href="#i29" x="369.6" y="46.6" class="t48"/>
+<use href="#i7" x="8.4" y="63.6" class="t39"/>
+<use href="#i8" x="75.6" y="63.6" class="t48"/>
+<use href="#i9" x="8.4" y="80.6" class="t39"/>
+<use href="#i8" x="75.6" y="80.6" class="t48"/>
+<use href="#i10" x="92.4" y="80.6" class="t39"/>
+<use href="#i11" x="8.4" y="97.6" class="t39"/>
+<use href="#i8" x="75.6" y="97.6" class="t48"/>
+<use href="#i12" x="8.4" y="114.6" class="t39"/>
+<use href="#i8" x="75.6" y="114.6" class="t48"/>
+<use href="#i13" x="8.4" y="131.6" class="t39"/>
+<use href="#i14" x="75.6" y="131.6" class="t48"/>
+<use href="#i15" x="8.4" y="148.6" class="t39"/>
+<use href="#i8" x="92.4" y="148.6" class="t48"/>
+<use href="#i10" x="109.2" y="148.6" class="t39"/>
+<use href="#i30" x="369.6" y="148.6" class="t48"/>
+<use href="#i16" x="8.4" y="165.6" class="t39"/>
+<use href="#i8" x="92.4" y="165.6" class="t48"/>
+<use href="#i10" x="109.2" y="165.6" class="t39"/>
+<use href="#i4" x="235.2" y="165.6" class="t47"/>
+<use href="#i17" x="8.4" y="182.6" class="t39"/>
+<use href="#i14" x="92.4" y="182.6" class="t48"/>
+<use href="#i10" x="109.2" y="182.6" class="t44"/>
+<use href="#i4" x="235.2" y="182.6" class="t47"/>
+<use href="#i8" x="109.2" y="199.6" class="t48"/>
+<use href="#i18" x="109.2" y="216.6" class="t39"/>
+<use href="#i19" x="109.2" y="233.6" class="t39"/>
+<use href="#i1" x="109.2" y="250.6" class="t39"/>
+<use href="#i31" x="369.6" y="250.6" class="t44"/>
+<use href="#i1" x="109.2" y="267.6" class="t39"/>
+<use href="#i20" x="109.2" y="284.6" class="t39"/>
+<use href="#i21" x="75.6" y="301.6" class="t39"/>
+<use href="#i18" x="75.6" y="318.6" class="t39"/>
+<use href="#i1" x="75.6" y="335.6" class="t39"/>
+<use href="#i18" x="75.6" y="352.6" class="t39"/>
+<use href="#i31" x="369.6" y="454.6" class="t44"/>
+<use href="#i32" x="369.6" y="488.6" class="t39"/>
+<use href="#i32" x="369.6" y="505.6" class="t39"/>
+<use href="#i32" x="369.6" y="522.6" class="t39"/>
+<use href="#i32" x="369.6" y="539.6" class="t39"/>
+<path d="M0,15.5h504" stroke="#e0e0e0" stroke-width="1"/>
+<path d="M512.4,15.5h126" stroke="#e0e0e0" stroke-width="1"/>
+<path d="M638.4,15.5h109.2" stroke="#0060c0" stroke-width="1"/>
+<path d="M747.6,15.5h428.4" stroke="#e0e0e0" stroke-width="1"/>
+<path d="M369.6,100.5h210" stroke="#af00db" stroke-width="1"/>
+<path d="M487.2,321.5h33.6" stroke="#af00db" stroke-width="1"/>
+<path d="M487.2,338.5h33.6" stroke="#af00db" stroke-width="1"/>
+<path d="M487.2,355.5h33.6" stroke="#af00db" stroke-width="1"/>
+<path d="M487.2,372.5h50.4" stroke="#af00db" stroke-width="1"/>
+<path d="M487.2,389.5h50.4" stroke="#af00db" stroke-width="1"/>
+<path d="M487.2,406.5h50.4" stroke="#af00db" stroke-width="1"/>
+<rect class="f24" x="386.4" y="34" width="8.4" height="17"/>
+<text class="t58" x="386.4" y="46.6">🛰</text>
+</g>
+<rect class="key" x="16" y="686" width="58" height="24" rx="5"/><text class="kt" x="45" y="702.5" text-anchor="middle">space</text><rect class="key" x="79" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="91.2" y="702.5" text-anchor="middle">u</text><rect class="key" x="108.4" y="686" width="24.4" height="24" rx="5"/><text class="kt" x="120.6" y="702.5" text-anchor="middle">b</text><text class="cap" x="146.8" y="703">a dark and a light theme that follow the terminal</text>
+</g>
+</svg>

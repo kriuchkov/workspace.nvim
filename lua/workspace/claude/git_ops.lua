@@ -146,14 +146,12 @@ local function review(lines, ft, bufnr, first)
     vim.bo[buf].bufhidden  = 'wipe'
     vim.bo[buf].filetype   = 'markdown'
 
-    local width  = math.floor(vim.o.columns * 0.65)
     local height = math.min(#result_lines + 2, math.floor(vim.o.lines * 0.5))
-    local win    = vim.api.nvim_open_win(buf, true, {
-      relative = 'editor', style = 'minimal', border = 'rounded',
-      width = width, height = height,
-      col = math.floor((vim.o.columns - width) / 2),
-      row = math.floor((vim.o.lines  - height) / 3),
-      title = ' Claude Review ', title_pos = 'center',
+    local win = require('workspace.ui').float(buf, {
+      title = 'Claude review', wrap = true,
+      width = math.floor(vim.o.columns * 0.65), height = height,
+      row = math.floor((vim.o.lines - height) / 3),
+      hints = { { 'q', 'close' } },
     })
 
     local function close() pcall(vim.api.nvim_win_close, win, true) end

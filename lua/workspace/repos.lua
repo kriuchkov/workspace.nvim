@@ -471,87 +471,184 @@ function M.init_manifest()
     fn.fnamemodify(path, ':~'), #state.members), vim.log.levels.INFO)
 end
 
--- ── Overview float (verification surface for phase 1) ─────────────────────────
+-- ── Overview float ────────────────────────────────────────────────────────────
+
+-- The language a repo is written in, from its build file; '' when unknown.
+local LANG_FILES = {
+  { 'go.mod', 'Go' }, { 'Cargo.toml', 'Rust' }, { 'tsconfig.json', 'TypeScript' },
+  { 'package.json', 'JavaScript' }, { 'pyproject.toml', 'Python' }, { 'setup.py', 'Python' },
+  { 'Gemfile', 'Ruby' }, { 'pom.xml', 'Java' }, { 'build.gradle', 'Java' },
+  { 'mix.exs', 'Elixir' }, { 'CMakeLists.txt', 'C/C++' }, { 'init.lua', 'Lua' },
+  { 'docker-compose.yml', 'Compose' }, { 'compose.yaml', 'Compose' },
+}
+local lang_cache = {}
+function M.lang(member)
+  local cached = lang_cache[member.abspath]
+  if cached == nil then
+    cached = ''
+    for _, f in ipairs(LANG_FILES) do
+      if uv.fs_stat(member.abspath .. '/' .. f[1]) then cached = f[2]; break end
+    end
+    lang_cache[member.abspath] = cached
+  end
+  return cached
+end
+
+-- Unix time of each repo's last commit, asked in the background (at most once
+-- a minute per repo); `on_update()` fires when an answer lands.
+local LAST_TTL = 60000
+local last_commit = {}
+local function last_commit_time(member, on_update)
+  local e = last_commit[member.abspath]
+  if not e or (not e.pending and uv.now() - e.ts > LAST_TTL) then
+    e = e or {}
+    e.pending, last_commit[member.abspath] = true, e
+    git.run(member.abspath, { 'log', '-1', '--format=%ct' }, function(code, out)
+      e.pending, e.ts = false, uv.now()
+      e.t = code == 0 and tonumber(vim.trim(out)) or nil
+      on_update()
+    end)
+  end
+  return e.t
+end
+
+-- Status cell: ●dirty ↑ahead ↓behind, or "clean"; "…" until the first answer.
+local function status_chunks(st)
+  if not st or st.ts == 0 then return { { '…', 'CSUiFaint' } }, 1 end
+  local out, w = {}, 0
+  local function add(text, hl)
+    if #out > 0 then out[#out + 1] = { ' ' }; w = w + 1 end
+    out[#out + 1] = { text, hl }; w = w + fn.strdisplaywidth(text)
+  end
+  if st.dirty  > 0 then add('●' .. st.dirty, 'CSUiDirty') end
+  if st.ahead  > 0 then add('↑' .. st.ahead, 'CSUiOk') end
+  if st.behind > 0 then add('↓' .. st.behind, 'CSUiWarn') end
+  if #out == 0 then add('clean', 'CSUiFaint') end
+  return out, w
+end
 
 function M.show()
   if not state.loaded then M.load() end
-  local lines, line_member
-  local function build()
-    lines, line_member = {}, {}
-    local active = state.active
-    local function add(text, member) lines[#lines + 1] = text; line_member[#lines] = member end
-
-    add('')
-    add('  ' .. (state.name or '?')
-        .. (state.implicit and '  (scanned — :WorkspaceInit to pin)' or ''))
-    add('')
-    local last_group
-    for _, m in ipairs(state.members) do
-      if m.group ~= last_group then add('  ' .. m.group); last_group = m.group end
-      local st   = state.status[m.abspath]
-      local mark = (m == active) and '▎' or ' '
-      local info = ''
-      if st then
-        if st.branch ~= '' then info = info .. '  ' .. st.branch end
-        if st.dirty  > 0  then info = info .. ' ●' .. st.dirty  end
-        if st.ahead  > 0  then info = info .. ' ↑' .. st.ahead  end
-        if st.behind > 0  then info = info .. ' ↓' .. st.behind end
-      end
-      add(mark .. '   ' .. m.label .. info, m)
-      M.refresh_status(m)
-    end
-    add('')
-    add('  ⏎ jump   g git   q close')
-  end
-  build()
-
+  local ui = require('workspace.ui')
+  local NS = api.nvim_create_namespace('cs_repos_overview')
+  local W  = math.min(vim.o.columns - 6, 112)
   local buf = api.nvim_create_buf(false, true)
   vim.bo[buf].bufhidden = 'wipe'
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].modifiable = false
+  local doc, win, redraw_bar
+
+  local function build()
+    local d = ui.doc()
+    local members = state.members
+    local lw, bw = 8, 6
+    for _, m in ipairs(members) do
+      lw = math.max(lw, fn.strdisplaywidth(m.label))
+      local st = state.status[m.abspath]
+      if st and st.branch ~= '' then bw = math.max(bw, fn.strdisplaywidth(st.branch)) end
+    end
+    bw = math.min(bw, 24)
+    local SW, AW, GW = 12, 4, 10
+    local used = 4 + lw + 2 + bw + 2 + SW + 2 + AW + 2 + GW + 2
+    local pw = W - used - 1
+
+    d:blank()
+    if state.implicit then
+      d:note('No manifest: these repos were found by a scan. :WorkspaceInit writes one.')
+      d:blank()
+    end
+    local counts = {}
+    for _, m in ipairs(members) do counts[m.group] = (counts[m.group] or 0) + 1 end
+    local last_group
+    for _, m in ipairs(members) do
+      if m.group ~= last_group then
+        if last_group then d:blank() end
+        d:section(m.group, counts[m.group])
+        last_group = m.group
+      end
+      M.refresh_status(m)
+      local st     = state.status[m.abspath]
+      local active = m == state.active
+      local schunks, sw = status_chunks(st)
+      local row = {
+        { '  ' },
+        { active and (ui.glyph.active .. ' ') or '  ', 'CSUiActive' },
+        { ui.pad(m.label, lw), active and 'CSUiActive' or 'CSUiStrong' },
+        { '  ' },
+        { ui.pad(st and st.branch or '', bw), 'CSUiBranch' },
+        { '  ' },
+      }
+      vim.list_extend(row, schunks)
+      row[#row + 1] = { string.rep(' ', math.max(0, SW - sw)) .. '  ' }
+      row[#row + 1] = { ui.pad(ui.ago(last_commit_time(m, function() M._overview_repaint() end)), AW, 'right'), 'CSUiMuted' }
+      row[#row + 1] = { '  ' }
+      row[#row + 1] = { ui.pad(M.lang(m), GW), 'CSUiMuted' }
+      if pw >= 12 then
+        local about = M.purpose(m) or ''
+        if m.pinned then about = (about ~= '' and (about .. ' · ') or '') .. 'pinned' end
+        row[#row + 1] = { '  ' }
+        row[#row + 1] = { ui.truncate(about, pw), 'CSUiFaint' }
+      end
+      d:line(row, m)
+    end
+    d:blank()
+    return d
+  end
+
+  local function paint()
+    if not api.nvim_buf_is_valid(buf) then return end
+    local row = win and api.nvim_win_is_valid(win) and api.nvim_win_get_cursor(win)[1]
+    doc = build()
+    doc:paint(buf, NS)
+    if row then ui.focus(win, math.min(row, #doc.lines)) end
+    if redraw_bar then redraw_bar() end
+  end
+
+  local pending = false
+  M._overview_repaint = function()
+    if pending then return end
+    pending = true
+    vim.schedule(function() pending = false; paint() end)
+  end
+  paint()
+
   -- Statuses land asynchronously (none are cached on the first open): redraw
   -- the list while the float is up. Returning true drops the autocmd.
   api.nvim_create_autocmd('User', {
     pattern = 'CSRepoStatus',
     callback = function()
       if not api.nvim_buf_is_valid(buf) then return true end
-      build()
-      vim.bo[buf].modifiable = true
-      api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-      vim.bo[buf].modifiable = false
+      M._overview_repaint()
     end,
   })
-  local width = 56
-  local win = api.nvim_open_win(buf, true, {
-    relative = 'editor', style = 'minimal', border = 'rounded',
-    title = ' Repos ', title_pos = 'center',
-    width = width, height = math.min(#lines, vim.o.lines - 4),
-    row = math.floor((vim.o.lines - #lines) / 2),
-    col = math.floor((vim.o.columns - width) / 2),
+
+  win = ui.float(buf, {
+    title = 'Repos', count = (state.name or '?') .. ' · ' .. #state.members, icon = ui.icon.repos,
+    width = W, height = math.min(#doc.lines, vim.o.lines - 6),
+    hints = { { '<CR>', 'tree' }, { 'f', 'find' }, { 'g', 'git' }, { 'i', 'info' }, { 'q', 'close' } },
   })
-  vim.wo[win].wrap = true; vim.wo[win].linebreak = true; vim.wo[win].breakindent = true
+  ui.panel(buf, 'Repos', state.name)
+  redraw_bar = ui.selection(win, buf, function(r) return doc:item(r) ~= nil end)
+  local start = doc:first_item()
+  for r = 1, #doc.lines do
+    if state.active and doc:item(r) == state.active then start = r; break end
+  end
+  ui.focus(win, start)
 
   local function close() pcall(api.nvim_win_close, win, true) end
-  local function member_here()
-    return line_member[api.nvim_win_get_cursor(win)[1]]
+  local function member_here() return doc:item(api.nvim_win_get_cursor(win)[1]) end
+  local function act(f)
+    return function()
+      local m = member_here(); if not m then return end
+      close()
+      pcall(f, m)
+    end
   end
   local o = { buffer = buf, nowait = true, silent = true }
-  vim.keymap.set('n', '<CR>', function()
-    local m = member_here(); if not m then return end
-    close()
-    pcall(function() require('workspace.filetree').focus_path(m.abspath) end)
-  end, o)
-  vim.keymap.set('n', 'g', function()
-    local m = member_here(); if not m then return end
-    close()
-    pcall(function() require('workspace.git_ui').open(nil, m.abspath) end)
-  end, o)
+  vim.keymap.set('n', '<CR>', act(function(m) require('workspace.filetree').focus_path(m.abspath) end), o)
+  vim.keymap.set('n', 'g', act(function(m) require('workspace.git_ui').open(nil, m.abspath) end), o)
+  vim.keymap.set('n', 'f', act(function(m) M.find_files(m) end), o)
+  vim.keymap.set('n', 'i', act(function(m) M.show_info(m.abspath) end), o)
   for _, k in ipairs { 'q', '<Esc>' } do vim.keymap.set('n', k, close, o) end
-
-  -- place cursor on the first repo line
-  for i = 1, #lines do
-    if line_member[i] then pcall(api.nvim_win_set_cursor, win, { i, 0 }); break end
-  end
 end
 
 -- Info card for a repo (resolved from an exact root or any path inside it):
@@ -568,63 +665,65 @@ function M.show_info(path)
   local branch = vim.trim(fn.system({ 'git', '-C', m.abspath, 'rev-parse', '--abbrev-ref', 'HEAD' }))
   if vim.v.shell_error ~= 0 or branch == '' or branch == 'HEAD' then branch = st.branch or branch end
   local dirty = 0
-  local d = fn.systemlist({ 'git', '-C', m.abspath, 'status', '--porcelain' })
-  if vim.v.shell_error == 0 then dirty = #d end
+  local porcelain = fn.systemlist({ 'git', '-C', m.abspath, 'status', '--porcelain' })
+  if vim.v.shell_error == 0 then dirty = #porcelain end
 
-  local lines, hls = {}, {}
-  local function add(s, hl)
-    lines[#lines + 1] = s
-    if hl then hls[#hls + 1] = { #lines - 1, 0, -1, hl } end
+  local ui  = require('workspace.ui')
+  local doc = ui.doc()
+  local function kv(key, chunks)
+    local row = { { '  ' }, { ui.pad(key, 10), 'CSUiMuted' } }
+    vim.list_extend(row, chunks)
+    doc:line(row)
   end
 
-  add('')
-  add('  ' .. m.label .. '   ' .. m.path, 'CSTreeDir')
-  local sline = '  '
-  if branch ~= '' then sline = sline .. branch .. '   ' end
-  sline = sline .. (dirty     > 0 and ('●' .. dirty     .. ' ') or '')
-                .. (st.ahead  and st.ahead  > 0 and ('↑' .. st.ahead  .. ' ') or '')
-                .. (st.behind and st.behind > 0 and ('↓' .. st.behind .. ' ') or '')
-  if vim.trim(sline) ~= '' then add(sline, 'Comment') end
+  doc:blank()
   local purpose = M.purpose(m)
-  if purpose then add('  ' .. purpose, 'String') end
+  if purpose then doc:line({ { '  ' }, { purpose, 'CSUiStrong' } }); doc:blank() end
+  kv('path', { { m.path, 'CSTreeDir' } })
+  local status = {}
+  if dirty > 0 then status[#status + 1] = { ui.glyph.dirty .. dirty .. ' ', 'CSUiDirty' } end
+  if st.ahead  and st.ahead  > 0 then status[#status + 1] = { ui.glyph.ahead .. st.ahead .. ' ', 'CSUiOk' } end
+  if st.behind and st.behind > 0 then status[#status + 1] = { ui.glyph.behind .. st.behind .. ' ', 'CSUiWarn' } end
+  if #status == 0 then status[1] = { 'clean', 'CSUiFaint' } end
+  if branch ~= '' then table.insert(status, 1, { branch .. '  ', 'CSUiBranch' }) end
+  kv('branch', status)
+  local lang = M.lang(m)
+  if lang ~= '' then kv('language', { { lang } }) end
   local mod = M.module_path(m)
-  if mod then add('  module: ' .. mod, 'Comment') end
-  add('')
+  if mod then kv('module', { { mod, 'CSUiMuted' } }) end
+  local last = fn.systemlist({ 'git', '-C', m.abspath, 'log', '-1', '--pretty=%h%x09%s%x09%ct' })
+  if vim.v.shell_error == 0 and last[1] then
+    local h, subj, t = last[1]:match('^(%S+)\t(.-)\t(%d+)$')
+    if h then
+      kv('last', { { h, 'CSUiAccent' }, { '  ' .. ui.truncate(subj, 36) }, { '  ' .. ui.ago(tonumber(t)), 'CSUiFaint' } })
+    end
+  end
+  doc:blank()
 
-  local deps = M.dependency_graph()[m.path]
-  add('  Depends on', 'CSWinbarDir')
-  if deps then for _, d in ipairs(deps) do add('    → ' .. d) end else add('    (none)', 'Comment') end
-  add('')
+  local deps = M.dependency_graph()[m.path] or {}
+  doc:section('Depends on', #deps)
+  if #deps > 0 then
+    for _, dep in ipairs(deps) do doc:line({ { '    ' }, { '→ ', 'CSUiMuted' }, { dep } }) end
+  else doc:line({ { '    ' }, { 'none', 'CSUiFaint' } }) end
+  doc:blank()
 
   local dependents = M.dependents(m.path)
-  add('  Depended on by (' .. #dependents .. ')', 'CSWinbarDir')
+  doc:section('Depended on by', #dependents)
   if #dependents > 0 then
-    for _, d in ipairs(dependents) do add('    ← ' .. d.path) end
-  else
-    add('    (none)', 'Comment')
-  end
-  add('')
-
-  local last = fn.systemlist({ 'git', '-C', m.abspath, 'log', '-1', '--pretty=%h  %s' })
-  if vim.v.shell_error == 0 and last[1] then add('  last: ' .. last[1], 'Comment'); add('') end
-
-  add('  g git   ⏎ tree   q close', 'Comment')
+    for _, dep in ipairs(dependents) do doc:line({ { '    ' }, { '← ', 'CSUiMuted' }, { dep.path } }) end
+  else doc:line({ { '    ' }, { 'none', 'CSUiFaint' } }) end
+  doc:blank()
 
   local buf = api.nvim_create_buf(false, true)
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  local NSI = api.nvim_create_namespace('cs_repoinfo')
-  for _, h in ipairs(hls) do api.nvim_buf_add_highlight(buf, NSI, h[4], h[1], h[2], h[3]) end
-  vim.bo[buf].modifiable = false
-  local width  = 62
-  local height = math.min(#lines, vim.o.lines - 4)
-  local win = api.nvim_open_win(buf, true, {
-    relative = 'editor', style = 'minimal', border = 'rounded',
-    title = ' ' .. m.label .. ' ', title_pos = 'center',
-    width = width, height = height,
-    row = math.floor((vim.o.lines - height) / 2),
-    col = math.floor((vim.o.columns - width) / 2),
+  vim.bo[buf].bufhidden = 'wipe'
+  doc:paint(buf, api.nvim_create_namespace('cs_repoinfo'))
+  local win = ui.float(buf, {
+    title = m.label, count = m.group, icon = ui.icon.info,
+    width = 64, height = math.min(#doc.lines, vim.o.lines - 4), wrap = true,
+    hints = { { '<CR>', 'tree' }, { 'g', 'git' }, { 'q', 'close' } },
   })
-  vim.wo[win].wrap = true; vim.wo[win].linebreak = true; vim.wo[win].breakindent = true
+  vim.wo[win].linebreak = true; vim.wo[win].breakindent = true
+  ui.panel(buf, 'Repo', m.label)
 
   local function close() pcall(api.nvim_win_close, win, true) end
   local function act(fnc) return function() close(); pcall(fnc) end end

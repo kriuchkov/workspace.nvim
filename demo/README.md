@@ -38,7 +38,7 @@ member repo (`services/*`, `libs/*`) is `git init`'d on its own. It auto-detects
 a normal install, a `NVIM_APPNAME=workspace` dev symlink, or falls back to
 `nvim -u init.lua`.
 
-`tour` mode loads [`scripts/demo_tour.lua`](demo_tour.lua): a timed, caption-
+`tour` mode loads [`scripts/demo_tour.lua`](../scripts/demo_tour.lua): a timed, caption-
 driven walkthrough of the tree (repo roots), the **repos overview**, the active
 repo, **LSP** across modules (hover, `gd`, outline), the **test runner**, and
 **markdown preview** + theme flip — then it quits itself. LSP steps need gopls;
@@ -53,48 +53,23 @@ without it the tour skips those bits gracefully.
 6. Open the README, `<leader>mp` — markdown preview; `]l` / `<CR>` — follow links.
 7. `<leader>ub` — flip the theme dark ⇄ light.
 
-## Record a demo (asciinema)
+## Record the README demo
 
-First record a cast — this is the same for both options below:
-
-```bash
-brew install asciinema        # macOS (or your package manager)
-
-# resize the terminal to ~120×32 first, then:
-asciinema rec demo.cast --command "scripts/demo.sh workspace tour"
-```
-
-The `tour` runs itself and quits, so the recording ends on its own — no manual
-driving. (Drop `tour` to record a hands-on session; stop it with Ctrl-D.)
-`demo.cast` is a small plain-text file (JSON lines) — edit it to trim dead time.
-
-### Option A — host on asciinema.org (clickable player)
-
-asciinema.org hosts the recording and gives every cast a **clickable SVG
-thumbnail** that renders in a GitHub README and opens the player on click. It
-does *not* export a GIF — use Option B for an inline animation.
+`docs/demo.svg`, the animation at the top of the README, is recorded, not drawn:
 
 ```bash
-asciinema upload demo.cast     # prints https://asciinema.org/a/<ID>
+scripts/demo_svg.sh      # needs tmux, python3 and gopls (Mason); writes docs/demo.svg
 ```
 
-Then embed the thumbnail in the top-level README:
+It stages the workspace demo and runs Neovim in a detached tmux with a
+throwaway `HOME`: the config is this checkout, plugins and Mason are symlinked
+from your data dir, and nothing it writes reaches your real state. The script
+drives it with real keys and captures each screen with its colors;
+[`scripts/ansi_svg.py`](../scripts/ansi_svg.py) turns the captures into one
+animated SVG — a window, a caption bar with the keys pressed and a progress bar.
+Icons are copied as outlines from a Nerd Font, so the SVG looks right without
+one installed.
 
-```markdown
-[![workspace demo](https://asciinema.org/a/<ID>.svg)](https://asciinema.org/a/<ID>)
-```
-
-### Option B — inline GIF (agg, local)
-
-For an animated GIF that plays right in the README, convert the cast locally
-with [`agg`](https://github.com/asciinema/agg) (asciinema's gif generator):
-
-```bash
-brew install agg
-agg --theme monokai --font-size 20 --speed 1.5 demo.cast docs/demo.gif
-```
-
-Then uncomment the image line in the top-level README.
-
-Tips: run the tour at a calm pace (pauses read well); `--speed` or editing
-`demo.cast` trims length; keep the window ≤120 cols so the GIF stays legible.
+To change the tour, edit the steps at the end of `scripts/demo_svg.sh`: `key`
+presses keys, `text` types, `shot` captures a screen with its keys and caption.
+`DEMO_FRAMES=dir` keeps the captures for a closer look.

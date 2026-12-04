@@ -289,41 +289,37 @@ function M.show_list()
     return
   end
 
-  local lines = { '', '  Saved workspaces', '  ' .. string.rep('─', 44), '' }
-  local hls   = { { 1, 0, -1, 'CSTreeDir' }, { 2, 0, -1, 'CSWinbarDir' } }
+  local ui = require('workspace.ui')
+  local d  = ui.doc()
+  local nw = 8
+  for _, ws in ipairs(workspaces) do nw = math.max(nw, fn.strdisplaywidth(ws.name)) end
+  nw = math.min(nw, 24)
+  d:blank()
   for _, ws in ipairs(workspaces) do
-    local marker = ws.name == M._current and ' ✓' or '  '
-    local line   = '  ' .. marker .. '  ' .. ws.name
-                .. string.rep(' ', math.max(1, 22 - #ws.name))
-                .. fn.fnamemodify(ws.cwd, ':~')
-    table.insert(lines, line)
-    if ws.name == M._current then
-      table.insert(hls, { #lines - 1, 0, -1, 'CSGit' })
-    end
+    local cur = ws.name == M._current
+    d:line({ { '  ' }, { cur and (ui.glyph.active .. ' ') or '  ', 'CSUiActive' },
+             { ui.pad(ws.name, nw), cur and 'CSUiActive' or 'CSUiStrong' },
+             { '  ' .. fn.fnamemodify(ws.cwd or '', ':~'), 'CSUiMuted' } }, ws.name)
   end
-  table.insert(lines, '')
+  d:blank()
 
   local buf = api.nvim_create_buf(false, true)
-  vim.bo[buf].modifiable = false
-  api.nvim_set_option_value('modifiable', true, { buf = buf })
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  api.nvim_set_option_value('modifiable', false, { buf = buf })
-  for _, h in ipairs(hls) do
-    api.nvim_buf_add_highlight(buf, 0, h[4], h[1], h[2], h[3])
-  end
-
-  local width = 56
-  local win = api.nvim_open_win(buf, true, {
-    relative = 'editor', style = 'minimal', border = 'rounded',
-    title = ' Workspaces ', title_pos = 'center',
-    width = width, height = #lines,
-    row = math.floor((vim.o.lines   - #lines) / 2),
-    col = math.floor((vim.o.columns - width)  / 2),
+  vim.bo[buf].bufhidden = 'wipe'
+  d:paint(buf, api.nvim_create_namespace('cs_wslist'))
+  local win = ui.float(buf, {
+    title = 'Workspaces', count = #workspaces, icon = ui.icon.repos,
+    width = 64, height = #d.lines,
+    hints = { { '<CR>', 'load' }, { 'q', 'close' } },
   })
-  local close = function() api.nvim_win_close(win, true) end
-  for _, key in ipairs({ 'q', '<Esc>' }) do
-    vim.keymap.set('n', key, close, { buffer = buf, nowait = true, silent = true })
-  end
+  ui.selection(win, buf, function(r) return d:item(r) ~= nil end)
+  ui.focus(win, d:first_item())
+  local close = function() pcall(api.nvim_win_close, win, true) end
+  local o = { buffer = buf, nowait = true, silent = true }
+  for _, key in ipairs({ 'q', '<Esc>' }) do vim.keymap.set('n', key, close, o) end
+  vim.keymap.set('n', '<CR>', function()
+    local name = d:item(api.nvim_win_get_cursor(win)[1])
+    if name then close(); M.load(name) end
+  end, o)
 end
 
 -- ── Setup ─────────────────────────────────────────────────────────────────────

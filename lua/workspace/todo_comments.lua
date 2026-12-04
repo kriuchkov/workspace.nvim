@@ -649,7 +649,7 @@ local function render_list(items, dirs, title)
     hl('TodoFg' .. kw, 2, #head)
     hl('NonText', #head, #head + #ln)
   end
-  if #items == 0 then add ' (no todos found)'; hl('Comment', 0, -1) end
+  if #items == 0 then add '  ✓ no TODOs'; hl('CSUiOk', 0, -1) end
 
   vim.bo[List.buf].modifiable = true
   api.nvim_buf_set_lines(List.buf, 0, -1, false, lines)
@@ -658,15 +658,14 @@ local function render_list(items, dirs, title)
   for _, h in ipairs(hls) do
     api.nvim_buf_add_highlight(List.buf, List.ns, h[4], h[1], h[2], h[3])
   end
-  if List.win and api.nvim_win_is_valid(List.win) then
-    vim.wo[List.win].winbar =
-      ('%%#Title# %s  %d %%#CSInfo# <CR> open  r refresh  q close'):format(title, #items)
-  end
+  local ui = require('workspace.ui')
+  ui.panel(List.buf, 'TODOs', title .. ' · ' .. #items)
+  if List.bar then List.bar() end
 end
 
 local function search_all(cb)
   local dirs, multi = scope_dirs()
-  local title = multi and 'WORKSPACE TODOS' or 'REPO TODOS'
+  local title = multi and 'workspace' or 'repo'
   local all, remaining = {}, #dirs
   for _, dir in ipairs(dirs) do
     Search.search(function(results)
@@ -743,9 +742,10 @@ function M.open_panel(anchor_win, keywords)
   local wo = vim.wo[List.win]
   wo.number = false; wo.relativenumber = false; wo.signcolumn = 'no'
   wo.wrap = false; wo.cursorline = true; wo.winfixwidth = true
-  wo.winbar = '%#Title# TODOS %#CSInfo# searching…'
-  -- workspace.winbar wipes nofile winbars on WinEnter unless flagged.
-  pcall(api.nvim_win_set_var, List.win, 'cs_winbar', true)
+  local ui = require('workspace.ui')
+  ui.set_winbar(List.win, nil, nil, { { '<CR>', 'open' }, { 'r', 'refresh' }, { 'q', 'close' } })
+  ui.panel(List.buf, 'TODOs', 'searching…')
+  List.bar = ui.selection(List.win, List.buf, function(r) return List.at[r] ~= nil end)
 
   local o = { buffer = List.buf, nowait = true, silent = true }
   vim.keymap.set('n', '<CR>', jump_to,       o)

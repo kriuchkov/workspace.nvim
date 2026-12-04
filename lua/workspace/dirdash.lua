@@ -40,57 +40,74 @@ end
 
 -- ── Rendering ─────────────────────────────────────────────────────────────────
 
-local function build(dir, g)
-  local lines, hls = {}, {}
-  local function add(line, hl)
-    table.insert(lines, line)
-    if hl then table.insert(hls, { #lines - 1, 0, -1, hl }) end
-  end
-  local SEP = '  ' .. string.rep('─', 50)
+local HINTS = { { '<CR>', 'file tree' }, { 'w', 'save as workspace' }, { 'r', 'refresh' }, { 'q', 'close' } }
 
-  add('')
-  add('  ⬡ workspace', 'CSWorkspace')
-  add('  AI-native workspace for Claude', 'CSInfo')
-  add('')
-  add('  ' .. fn.fnamemodify(dir, ':~'), 'CSTreeDir')
+local function build(dir, g)
+  local ui = require('workspace.ui')
+  local d  = ui.doc()
+  local function kv(key, chunks)
+    local row = { { '  ' }, { ui.pad(key, 9), 'CSUiMuted' } }
+    vim.list_extend(row, chunks)
+    d:line(row)
+  end
+
+  d:blank()
+  d:line({ { '  ' }, { '⬡ ', 'CSUiAccent' }, { 'workspace.nvim', 'CSUiStrong' } })
+  d:line({ { '  ' }, { fn.fnamemodify(dir, ':~'), 'CSTreeDir' } })
 
   -- Show workspace name if this directory is a saved workspace
   local ok_ws, ws = pcall(require, 'workspace.workspace')
   if ok_ws then
     for _, w in ipairs(ws.list()) do
       if w.cwd == dir then
-        local marker = (ws._current == w.name) and ' (active)' or ''
-        add('  ⬡ workspace: ' .. w.name .. marker, 'CSWorkspace')
+        local active = ws._current == w.name
+        d:line({ { '  ' }, { 'workspace ', 'CSUiMuted' }, { w.name, 'CSUiActive' },
+                 { active and ' · active' or '', 'CSUiMuted' } })
         break
       end
     end
   end
-  add('')
+  d:blank()
 
   if g then
-    add('  Git', 'CSWinbarDir')
-    add(SEP)
-    add('   branch   ' .. (not g.branch and '…' or (g.branch ~= '' and g.branch or '(detached HEAD)')), 'CSGit')
-    if not g.log1 then add('   commit   …')
-    elseif g.log1 ~= '' then add('   commit   ' .. g.log1) end
-    local st = ''
-    if not g.mod then
-      add('   status   …')
-    else
-      if g.mod  > 0 then st = g.mod  .. ' modified' end
-      if g.new  > 0 then st = st .. (st ~= '' and ', ' or '') .. g.new .. ' untracked' end
-      if st == '' then add('   status   clean', 'CSTreeGitAdd')
-      else             add('   status   ' .. st, 'CSTreeGitMod') end
+    d:section('Git')
+    kv('branch', { { not g.branch and '…' or (g.branch ~= '' and g.branch or '(detached HEAD)'), 'CSUiBranch' } })
+    if not g.log1 then kv('commit', { { '…', 'CSUiFaint' } })
+    elseif g.log1 ~= '' then
+      local h, subj = g.log1:match('^(%S+)%s+(.*)$')
+      kv('commit', { { h or g.log1, 'CSUiAccent' }, { subj and ('  ' .. subj) or '' } })
     end
-    add('')
+    if not g.mod then
+      kv('status', { { '…', 'CSUiFaint' } })
+    elseif g.mod == 0 and g.new == 0 then
+      kv('status', { { ui.glyph.ok .. ' clean', 'CSUiOk' } })
+    else
+      local st = {}
+      if g.mod > 0 then st[#st + 1] = { ui.glyph.dirty .. ' ' .. g.mod .. ' modified', 'CSUiDirty' } end
+      if g.new > 0 then
+        if #st > 0 then st[#st + 1] = { '  ' } end
+        st[#st + 1] = { '+ ' .. g.new .. ' untracked', 'CSUiOk' }
+      end
+      kv('status', st)
+    end
+    d:blank()
 
     if g.log5 and g.log5 ~= '' then
-      add('  Recent commits', 'CSWinbarDir')
-      add(SEP)
+      local commits = {}
       for line in g.log5:gmatch('[^\n]+') do
-        if line ~= '' then add('  ' .. line) end
+        if line ~= '' then commits[#commits + 1] = line end
       end
-      add('')
+      d:section('Recent commits', #commits)
+      for _, line in ipairs(commits) do
+        local h, rest = line:match('^(%S+)%s%s(.*)$')
+        if h then
+          local subj, ago = rest:match('^(.-)%s%s(%S.*)$')
+          d:line({ { '  ' }, { h, 'CSUiAccent' }, { '  ' .. (subj or rest) }, { ago and ('  ' .. ago) or '', 'CSUiFaint' } })
+        else
+          d:line('  ' .. line)
+        end
+      end
+      d:blank()
     end
   end
 
@@ -99,27 +116,26 @@ local function build(dir, g)
     if fn.filereadable(dir .. '/' .. name) == 1 then readme = dir .. '/' .. name; break end
   end
   if readme then
-    add('  ' .. fn.fnamemodify(readme, ':t'), 'CSWinbarDir')
-    add(SEP)
+    d:section(fn.fnamemodify(readme, ':t'))
     for _, l in ipairs(fn.readfile(readme, '', 30)) do
-      add('  ' .. l)
+      d:line('  ' .. l)
     end
+    d:blank()
   end
 
-  return lines, hls
+  local hint = { { '  ' } }
+  for i, h in ipairs(HINTS) do
+    if i > 1 then hint[#hint + 1] = { '   ' } end
+    hint[#hint + 1] = { ui.key(h[1]), 'CSUiMuted' }
+    hint[#hint + 1] = { ' ' .. h[2] }
+  end
+  d:line(hint)
+  return d
 end
 
 -- ── Buffer management ─────────────────────────────────────────────────────────
 
-local function apply(buf, lines, hls)
-  vim.bo[buf].modifiable = true
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].modifiable = false
-  api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-  for _, h in ipairs(hls) do
-    api.nvim_buf_add_highlight(buf, ns, h[4], h[1], h[2], h[3])
-  end
-end
+local function apply(buf, doc) doc:paint(buf, ns) end
 
 function M.open(dir)
   dir = fn.fnamemodify(dir, ':p'):gsub('[/\\]+$', '')
@@ -149,6 +165,7 @@ function M.open(dir)
   reload()
 
   api.nvim_set_current_buf(buf)
+  require('workspace.ui').panel(buf, 'Directory', fn.fnamemodify(dir, ':~'))
 
   -- Apply editor window options (dirdash is read-only info, not a file)
   local wo = vim.wo[0]

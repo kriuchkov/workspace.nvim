@@ -5,13 +5,15 @@
 #   scripts/demo.sh workspace tour    # self-driving tour (for asciinema)
 #   scripts/demo.sh go                # single Go repo
 #   scripts/demo.sh rust              # single Rust repo
+#   scripts/demo.sh workspace stage   # only stage it, print the directory
 #
 # The demos live inside this repo, so opening them in place would make
 # workspace treat the whole workspace.nvim checkout as the workspace root.
 # Instead we stage a clean, tracked-only snapshot into throwaway git repo(s)
 # under $TMPDIR and open THAT — so the tree, workspace, git, and LSP see only
 # the demo. For the multi-repo workspace, each member (services/*, libs/*) is
-# git-init'd as its own repo.
+# git-init'd as its own repo. DEMO_STAGE=dir stages there instead (it is
+# replaced); scripts/demo_svg.sh uses it to record from a sandboxed home.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -39,7 +41,7 @@ init_repo() {
 }
 
 # Stage a tracked-only snapshot (no build artifacts, no nested .git).
-STAGE="${TMPDIR:-/tmp}/workspace-demo-$TARGET"
+STAGE="${DEMO_STAGE:-${TMPDIR:-/tmp}/workspace-demo-$TARGET}"
 rm -rf "$STAGE"; mkdir -p "$STAGE"
 git -C "$ROOT" archive "HEAD:demo/$TARGET" | tar -x -C "$STAGE"
 
@@ -55,6 +57,10 @@ else
   init_repo "$STAGE"
 fi
 DIR="$STAGE"
+if [[ "$MODE" == "stage" ]]; then
+  echo "$DIR"
+  exit 0
+fi
 
 # Extra args: in tour mode, load the self-driving director.
 NVIM_ARGS=("$ENTRY")

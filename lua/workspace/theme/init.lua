@@ -31,7 +31,8 @@ local function apply()
     Normal        = { fg = c.fg, bg = c.bg },
     NormalNC      = { fg = c.fg, bg = c.bg },
     NormalFloat   = { fg = c.fg, bg = c.bg_float },
-    FloatBorder   = { fg = c.border, bg = c.bg_float },
+    -- fg_faint, not border: the same edge as workspace.ui frames (hover, signature).
+    FloatBorder   = { fg = c.fg_faint, bg = c.bg_float },
     FloatTitle    = { fg = c.accent, bg = c.bg_float, bold = true },
     ColorColumn   = { bg = c.bg_alt },
     Cursor        = { fg = c.bg, bg = c.fg },

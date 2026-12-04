@@ -108,72 +108,63 @@ end
 local result_win   -- the last result float, replaced by the next run's
 
 local function show_results(framework, pass, fail, skip, raw_lines, code)
-  local lines, hls = {}, {}
-  local function add(line, hl)
-    table.insert(lines, line)
-    if hl then table.insert(hls, { #lines - 1, 0, -1, hl }) end
-  end
+  local ui = require('workspace.ui')
+  local d  = ui.doc()
 
   local total = #pass + #fail + #skip
   -- The exit code decides. A build error, a missing runner or output this
   -- parser cannot read all exit non-zero without a single parsed failure.
-  local failed    = #fail > 0 or (code or 0) ~= 0
-  local status_hl = failed and 'DiagnosticError' or 'DiagnosticOk'
-  local status    = failed and '✗ FAILED' or '✓ PASSED'
+  local failed = #fail > 0 or (code or 0) ~= 0
 
-  add('')
-  add('  Test Results  [' .. framework .. ']  ' .. status, status_hl)
-  add(('  %d passed  %d failed  %d skipped  (%d total)'):format(
-    #pass, #fail, #skip, total), 'CSInfo')
+  d:blank()
+  d:line({ { '  ' },
+    { ui.glyph.ok .. ' ' .. #pass .. ' passed', #pass > 0 and 'CSUiOk' or 'CSUiFaint' },
+    { '   ' .. ui.glyph.fail .. ' ' .. #fail .. ' failed', #fail > 0 and 'CSUiErr' or 'CSUiFaint' },
+    { '   ' .. #skip .. ' skipped', #skip > 0 and 'CSUiWarn' or 'CSUiFaint' },
+    { '   · ' .. total .. ' total', 'CSUiFaint' } })
   if failed and #fail == 0 then
-    add(('  exit code %d, no failing test parsed — o for the full output'):format(code), 'DiagnosticWarn')
+    d:note(('exit code %d, no failing test parsed — o for the full output'):format(code), 'CSUiWarn')
   elseif total == 0 then
-    add('  no individual results parsed — o for the full output', 'CSInfo')
+    d:note('no individual results parsed — o for the full output')
   end
-  add('')
+  d:blank()
 
   if #fail > 0 then
-    add('  ─ Failed ──────────────────────────────────────', 'DiagnosticError')
+    d:section('Failed', #fail)
     for _, name in ipairs(fail) do
-      add('  ✗  ' .. name, 'DiagnosticError')
+      d:line({ { '  ' }, { ui.glyph.fail .. ' ', 'CSUiErr' }, { name } }, name)
     end
-    add('')
+    d:blank()
   end
 
   if #pass > 0 then
-    add('  ─ Passed ──────────────────────────────────────', 'DiagnosticOk')
+    d:section('Passed', #pass)
     for _, name in ipairs(pass) do
-      add('  ✓  ' .. name, 'DiagnosticOk')
+      d:line({ { '  ' }, { ui.glyph.ok .. ' ', 'CSUiOk' }, { name, 'CSUiMuted' } }, name)
     end
-    add('')
+    d:blank()
   end
-
-  add('  o full output  ·  q close', 'CSInfo')
 
   local buf = api.nvim_create_buf(false, true)
   vim.bo[buf].buftype = 'nofile'; vim.bo[buf].bufhidden = 'wipe'
-  vim.bo[buf].modifiable = true
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].modifiable = false
-  for _, h in ipairs(hls) do
-    api.nvim_buf_add_highlight(buf, ns, h[4], h[1], h[2], h[3])
-  end
+  d:paint(buf, ns)
 
-  local W = math.min(64, vim.o.columns - 4)
-  local H = math.min(#lines, math.floor(vim.o.lines * 0.7))
+  local W = math.min(72, vim.o.columns - 4)
+  local H = math.min(#d.lines, math.floor(vim.o.lines * 0.7))
   if result_win and api.nvim_win_is_valid(result_win) then pcall(api.nvim_win_close, result_win, true) end
   -- The run finishes whenever it finishes — possibly mid-keystroke — so the
   -- float opens unfocused, out of the way in the top-right corner.
-  local win = api.nvim_open_win(buf, false, {
-    relative = 'editor', style = 'minimal', border = 'rounded',
-    title = ' Tests ', title_pos = 'center',
-    footer = ' <C-w>w focus ', footer_pos = 'right',
-    width = W, height = H,
-    row = 1,
-    col = math.max(0, vim.o.columns - W - 2),
+  local win = ui.float(buf, {
+    enter = false, title = 'Tests', icon = ui.icon.tests,
+    count = framework .. ' · ' .. (failed and 'failed' or 'passed'),
+    width = W, height = H, row = 1, col = math.max(0, vim.o.columns - W - 2),
+    hints = { { '<C-w> w', 'focus' }, { 'o', 'full output' }, { 'q', 'close' } },
   })
   result_win = win
-  vim.wo[win].number = false; vim.wo[win].cursorline = true
+  vim.wo[win].number = false
+  ui.panel(buf, 'Tests', framework)
+  ui.selection(win, buf, function(r) return d:item(r) ~= nil end)
+  ui.focus(win, d:first_item())
 
   local o = { buffer = buf, nowait = true, silent = true }
   local close = function() pcall(api.nvim_win_close, win, true) end

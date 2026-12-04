@@ -89,65 +89,49 @@ end
 
 -- ── History panel ─────────────────────────────────────────────────────────────
 
+local HINTS = { { 'd', 'clear' }, { 'q', 'close' } }
+
 local function build()
-  local lines, hls = {}, {}
-  local function add(line, hl)
-    table.insert(lines, line)
-    if hl then table.insert(hls, { #lines - 1, 0, -1, hl }) end
-  end
-
-  add('')
-  add('  Notifications  (' .. #history .. ')', 'CSTreeDir')
-  add('  ' .. string.rep('─', 54))
-
+  local ui = require('workspace.ui')
+  local d  = ui.doc()
+  d:blank()
   if #history == 0 then
-    add('')
-    add('  (no notifications yet)')
+    d:note('no notifications yet')
   else
     for _, n in ipairs(history) do
-      local info = LEVEL[n.level] or LEVEL[vim.log.levels.INFO]
+      local info  = LEVEL[n.level] or LEVEL[vim.log.levels.INFO]
       local parts = vim.split(tostring(n.msg), '\n', { plain = true })
-      local times = n.count > 1 and ('  ×' .. n.count) or ''
       for i, part in ipairs(parts) do
         if i == 1 then
-          add('  ' .. info.icon .. ' ' .. n.time .. '  ' .. part .. times, info.hl)
+          d:line({ { '  ' }, { info.icon, info.hl }, { ' ' .. n.time, 'CSUiFaint' }, { '  ' .. part },
+                   { n.count > 1 and ('  ×' .. n.count) or '', 'CSUiMuted' } }, n)
         else
-          add('            ' .. part)
+          d:line({ { string.rep(' ', 15) }, { part, 'CSUiMuted' } }, n)
         end
       end
     end
   end
-
-  add('')
-  add('  d clear  ·  q close', 'CSInfo')
-  return lines, hls
+  d:blank()
+  return d
 end
 
 function M.open()
-  local lines, hls = build()
+  local ui  = require('workspace.ui')
+  local doc = build()
   local buf = api.nvim_create_buf(false, true)
   vim.bo[buf].buftype    = 'nofile'
   vim.bo[buf].bufhidden  = 'wipe'
   vim.bo[buf].filetype   = 'cs_notify'
-  vim.bo[buf].modifiable = true
-  api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].modifiable = false
+  doc:paint(buf, ns)
 
-  for _, h in ipairs(hls) do
-    api.nvim_buf_add_highlight(buf, ns, h[4], h[1], h[2], h[3])
-  end
-
-  local W = math.min(72, vim.o.columns - 4)
-  local H = math.min(#lines, math.floor(vim.o.lines * 0.7))
-  local win = api.nvim_open_win(buf, true, {
-    relative  = 'editor', style = 'minimal', border = 'rounded',
-    title = ' Notifications ', title_pos = 'center',
-    width = W, height = H,
-    row = math.floor((vim.o.lines - H) / 2),
-    col = math.floor((vim.o.columns - W) / 2),
+  local win = ui.float(buf, {
+    title = 'Notifications', count = #history, icon = ui.icon.bell,
+    width = 80, height = math.min(#doc.lines, math.floor(vim.o.lines * 0.7)),
+    hints = HINTS, wrap = true,
   })
-  vim.wo[win].wrap = true
   vim.wo[win].number = false
+  ui.selection(win, buf, function(r) return doc:item(r) ~= nil end)
+  ui.focus(win, doc:first_item())
 
   local o = { buffer = buf, nowait = true, silent = true }
   local close = function() pcall(api.nvim_win_close, win, true) end

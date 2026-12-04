@@ -138,13 +138,10 @@ end
 
 -- ── REPOSITORIES overview (sidebar) ────────────────────────────────────────────
 
+-- The repo tree as a workspace.ui doc: its items are the row actions.
 local function build_repos(selected)
-  local lines, hls, actions = {}, {}, {}
-  local function add(line, hl)
-    table.insert(lines, line)
-    if hl then table.insert(hls, { #lines - 1, 0, -1, hl }) end
-  end
-  local function act(a) actions[#lines] = a end
+  local ui = require('workspace.ui')
+  local d  = ui.doc()
 
   local ok, repos = pcall(require, 'workspace.repos')
   local list = ok and repos.list() or {}
@@ -166,9 +163,6 @@ local function build_repos(selected)
     list = vim.list_extend(extra, list)
   end
 
-  add('')
-  add('  REPOSITORIES', 'CSTreeDir')
-
   -- Build a path tree from the members. A node is a *repo* when a git member
   -- sits exactly at its path, a *container* when members nest under it — and can
   -- be both (e.g. `services` is a repo that also holds `services/*`). A both-node
@@ -187,12 +181,17 @@ local function build_repos(selected)
     end
     return node
   end
+  local count = 0
   for _, m in ipairs(list) do
     if is_git_repo(m.abspath) then           -- only real repos; container-only dirs stay implicit
       local n = ensure(m.path or m.label or '')
+      if not n.is_repo then count = count + 1 end
       n.is_repo, n.abspath = true, m.abspath
     end
   end
+
+  d:blank()
+  d:section('Repositories', count)
 
   local collapsed = M._collapsed or {}
   local function walk(node, depth)
@@ -202,32 +201,57 @@ local function build_repos(selected)
       local has_kids = #n.order > 0
       local folded   = collapsed[n.path] or false
       local indent   = '  ' .. string.rep('  ', depth)
+      local chev     = (folded and ui.glyph.closed or ui.glyph.open) .. ' '
       if n.is_repo then
-        local st   = repo_status(n.abspath)  -- fetched only for visible rows
-        local info = not st and '…' or (st.branch
-          .. (st.dirty  > 0 and (' ●' .. st.dirty)  or '')
-          .. (st.ahead  > 0 and (' ↑' .. st.ahead)  or '')
-          .. (st.behind > 0 and (' ↓' .. st.behind) or ''))
-        -- Foldable repo: chevron. Leaf repo: selection mark.
-        local chev = has_kids and (folded and '▸ ' or '▾ ')
-                  or ((n.abspath == selected) and '▸ ' or '  ')
-        add(indent .. chev .. n.label .. '  ' .. info,
-          (n.abspath == selected) and 'CSTreeRepoActive' or 'Normal')
-        act({ section = 'repo', abspath = n.abspath, path = n.path, foldable = has_kids })
+        local st  = repo_status(n.abspath)  -- fetched only for visible rows
+        local sel = n.abspath == selected
+        -- Foldable repo: chevron. Leaf repo: the mark of the repo whose changes show.
+        local row = {
+          { indent },
+          has_kids and { chev, 'CSUiMuted' } or { sel and (ui.glyph.active .. ' ') or '  ', 'CSUiActive' },
+          { n.label, sel and 'CSUiActive' or 'CSUiStrong' },
+        }
+        if not st then
+          row[#row + 1] = { '  …', 'CSUiFaint' }
+        else
+          row[#row + 1] = { '  ' .. st.branch, 'CSUiBranch' }
+          if st.dirty  > 0 then row[#row + 1] = { ' ' .. ui.glyph.dirty  .. st.dirty,  'CSUiDirty' } end
+          if st.ahead  > 0 then row[#row + 1] = { ' ' .. ui.glyph.ahead  .. st.ahead,  'CSUiOk' }    end
+          if st.behind > 0 then row[#row + 1] = { ' ' .. ui.glyph.behind .. st.behind, 'CSUiWarn' }  end
+        end
+        d:line(row, { section = 'repo', abspath = n.abspath, path = n.path, foldable = has_kids })
       else
-        add(indent .. (folded and '▸ ' or '▾ ') .. n.label, 'CSTreeDir')
-        act({ section = 'group', path = n.path })
+        d:line({ { indent }, { chev, 'CSUiMuted' }, { n.label, 'CSTreeDir' } },
+          { section = 'group', path = n.path })
       end
       if has_kids and not folded then walk(n, depth + 1) end
     end
   end
   walk(root, 0)
-  if #root.order == 0 then add('  (not a git repository)', 'Comment') end
+  if #root.order == 0 then d:note('not a git repository') end
+  d:blank()
+  return d, count
+end
 
-  add('')
-  add('  <CR> open/fold   h/l fold', 'CSInfo')
-  add('  r refresh   F pull-all repos', 'CSInfo')
-  return lines, hls, actions
+local REPO_HINTS = { { '<CR>', 'open' }, { 'h/l', 'fold' }, { 'F', 'pull all' }, { 'r', 'refresh' } }
+local CHANGES_HINTS = {
+  { '<CR>', 'open' }, { 's', 'stage' }, { 'd', 'diff' }, { 'D', 'split' },
+  { 'c', 'commit' }, { 'P', 'push' }, { 'q', 'back' },
+}
+-- The ones that fit a 44-column sidebar winbar.
+local CHANGES_HINTS_NARROW = {
+  { '<CR>', 'open' }, { 's', 'stage' }, { 'd', 'diff' }, { 'c', 'commit' }, { 'P', 'push' },
+}
+
+-- Floats: the repos panel and its changes panel open side by side, centered
+-- as a pair, at the same row and height.
+local PAIR = { repos = 44, changes = 62, gap = 0 }
+local function pair_geometry()
+  local h    = math.max(10, math.floor(vim.o.lines * 0.7))
+  local row  = math.max(0, math.floor((vim.o.lines - h) / 2) - 1)
+  local full = PAIR.repos + 2 + PAIR.gap + PAIR.changes + 2
+  local col  = math.max(0, math.floor((vim.o.columns - full) / 2))
+  return { row = row, height = h, col = col, changes_col = col + PAIR.repos + 2 + PAIR.gap }
 end
 
 function M.open(anchor_win)
@@ -244,11 +268,13 @@ function M.open(anchor_win)
   vim.bo[buf].bufhidden = 'wipe'
   vim.bo[buf].filetype  = 'cs_gitui'
 
-  local actions = {}
+  local ui = require('workspace.ui')
+  local actions, doc, count, bar = {}, nil, 0, nil
   local function render()
-    local l, h, a = build_repos(M._selected)
-    paint(buf, l, h)
-    actions = a
+    doc, count = build_repos(M._selected)
+    doc:paint(buf, ns)
+    actions = doc.items
+    if bar then bar() end
   end
   render()
 
@@ -260,19 +286,23 @@ function M.open(anchor_win)
     api.nvim_win_set_buf(win, buf)
     api.nvim_win_set_width(win, 44)   -- matches sidebar FIXED_WIDTH.cs_gitui
     vim.wo[win].winfixwidth = true
+    ui.set_winbar(win, nil, nil, REPO_HINTS)
   else
-    local h = math.min(#actions + 8, math.floor(vim.o.lines * 0.7))
-    win = api.nvim_open_win(buf, true, {
-      relative = 'editor', style = 'minimal', border = 'rounded',
-      title = ' Repositories ', title_pos = 'center',
-      width = 40, height = h,
-      row = math.floor((vim.o.lines - h) / 2),
-      col = math.floor((vim.o.columns - 40) / 2),
+    local g = pair_geometry()
+    win = ui.float(buf, {
+      title = 'Source control', count = count, icon = ui.icon.git,
+      width = PAIR.repos, height = g.height, row = g.row, col = g.col,
+      hints = REPO_HINTS,
     })
   end
   vim.wo[win].number = false
-  vim.wo[win].cursorline = true
   M._panel_win = win
+  bar = ui.selection(win, buf, function(r) return actions[r] ~= nil end)
+  for r = 1, #doc.lines do
+    local a = actions[r]
+    if a and a.abspath == M._selected then ui.focus(win, r); break end
+  end
+  if not actions[api.nvim_win_get_cursor(win)[1]] then ui.focus(win, doc:first_item()) end
 
   local o = { buffer = buf, nowait = true, silent = true }
   local function cur() return actions[api.nvim_win_get_cursor(win)[1]] end
@@ -305,6 +335,8 @@ function M.open(anchor_win)
     local row = api.nvim_win_get_cursor(win)[1]
     render()
     pcall(api.nvim_win_set_cursor, win, { math.min(row, api.nvim_buf_line_count(buf)), 0 })
+    ui.set_title(win, 'Source control', count, ui.icon.git)
+    bar()
   end
 
   refresh.repos_win = win
@@ -490,11 +522,18 @@ local function build_changes(cwd, width)
     end
   end
 
+  -- `  ▾ STAGED · 2`: a foldable section header in the workspace.ui style.
   local collapsed = M._changes_collapsed or {}
-  local function section(which, label, files, hl)
+  local function section(which, label, files)
     if #files == 0 then return end
-    local c = collapsed[which]
-    add('  ' .. (c and '▸' or '▾') .. ' ' .. label .. '  ' .. #files, hl)
+    local c    = collapsed[which]
+    local chev = (c and '▸' or '▾') .. ' '
+    local cnt  = ' · ' .. #files
+    table.insert(lines, '  ' .. chev .. label .. cnt)
+    local li = #lines - 1
+    table.insert(hls, { li, 2, 2 + #chev, 'CSUiMuted' })
+    table.insert(hls, { li, 2 + #chev, 2 + #chev + #label, 'CSUiSection' })
+    table.insert(hls, { li, 2 + #chev + #label, -1, 'CSUiCount' })
     actions[#lines] = { header = which }
     if not c then file_rows(files, which) end
     add('')
@@ -504,20 +543,17 @@ local function build_changes(cwd, width)
 
   local unstaged, staged = parse_status(cwd)
   if not unstaged then
-    add('  …', 'Comment')   -- first status still on its way; repaints when it lands
+    add('  …', 'CSUiFaint')   -- first status still on its way; repaints when it lands
     add('')
   else
-    section('staged',   'STAGED CHANGES', staged,   'CSGit')
-    section('unstaged', 'CHANGES',        unstaged, 'CSWinbarDir')
+    section('staged',   'STAGED', staged)
+    section('unstaged', 'CHANGES', unstaged)
     if #unstaged == 0 and #staged == 0 then
-      add('  (working tree clean)', 'Comment')
+      add('  ✓ working tree clean', 'CSUiOk')
       add('')
     end
   end
-
-  add('  <CR> open   s stage   d diff   D split', 'CSInfo')
-  add('  c commit   P push   r refresh   q back', 'CSInfo')
-  return lines, hls, actions
+  return lines, hls, actions, unstaged and (#unstaged + #staged) or nil
 end
 
 function M.show_changes(cwd)
@@ -529,16 +565,39 @@ function M.show_changes(cwd)
   vim.bo[buf].bufhidden = 'wipe'
   vim.bo[buf].filetype  = 'cs_gitchanges'
 
-  local actions = {}
-  local win
+  local ui = require('workspace.ui')
+  local label = fn.fnamemodify(cwd, ':t')
+  local actions, total, placed = {}, nil, false
+  local win, bar
+  local function header()
+    local st = G.cached(cwd)
+    local branch = st and (st.detached and 'HEAD' or st.branch) or nil
+    local detail = label .. ((branch and branch ~= '') and (' · ' .. branch) or '')
+    ui.panel(buf, 'Changes', detail)
+    if win and api.nvim_win_is_valid(win) then
+      if api.nvim_win_get_config(win).relative ~= '' then
+        ui.set_title(win, 'Changes', detail .. (total and (' · ' .. total) or ''), ui.icon.git)
+      end
+    end
+  end
   local function render()
     local tw = 42
     if win and api.nvim_win_is_valid(win) then
       tw = math.max(20, api.nvim_win_get_width(win) - 2)  -- minus signcolumn
     end
-    local l, h, a = build_changes(cwd, tw)
+    local l, h, a, n = build_changes(cwd, tw)
     paint(buf, l, h)
-    actions = a
+    actions, total = a, n
+    header()
+    if not (win and api.nvim_win_is_valid(win)) then return end
+    -- Start on the first changed file, once the status is in.
+    if not placed then
+      for r = 1, #l do
+        if a[r] and a[r].path then ui.focus(win, r); placed = true; break end
+      end
+      if not placed and n then placed = true; ui.focus(win, 2) end
+    end
+    if bar then bar() end
   end
   render()
 
@@ -554,14 +613,16 @@ function M.show_changes(cwd)
     -- Float panel (keymap/palette): a :split issued from a float divides the
     -- last regular window instead, so CHANGES gets its own float beside it.
     local pc = api.nvim_win_get_config(M._panel_win)
-    local h   = math.max(8, math.floor(vim.o.lines * 0.7))
-    local col = pc.col + pc.width + 2
-    if col + 46 > vim.o.columns then col = math.max(0, pc.col - 46) end
-    win = api.nvim_open_win(buf, true, {
-      relative = 'editor', style = 'minimal', border = 'rounded',
-      title = ' Changes ', title_pos = 'center',
-      width = 44, height = h,   -- 44 = sidebar FIXED_WIDTH.cs_gitchanges
-      row = math.max(0, math.floor((vim.o.lines - h) / 2) - 1), col = col,
+    local w  = PAIR.changes
+    local col = pc.col + pc.width + 2 + PAIR.gap
+    if col + w + 2 > vim.o.columns then
+      w = math.max(30, vim.o.columns - col - 2)
+      if col + w + 2 > vim.o.columns then col = math.max(0, pc.col - w - 2 - PAIR.gap) end
+    end
+    win = ui.float(buf, {
+      title = 'Changes', count = label, icon = ui.icon.git,
+      width = w, height = pc.height, row = pc.row, col = col,
+      hints = w >= 60 and CHANGES_HINTS or CHANGES_HINTS_NARROW,
     })
   elseif M._panel_win and api.nvim_win_is_valid(M._panel_win) then
     local rbuf = api.nvim_win_get_buf(M._panel_win)
@@ -585,8 +646,12 @@ function M.show_changes(cwd)
   end
   M._changes_win = win
   vim.wo[win].number     = false
-  vim.wo[win].cursorline = true
   vim.wo[win].wrap       = false
+  if api.nvim_win_get_config(win).relative == '' then
+    ui.set_winbar(win, nil, nil, CHANGES_HINTS_NARROW)
+  end
+  bar = ui.selection(win, buf, function(r) return actions[r] ~= nil end)
+  render()   -- now at the window's width, with the cursor placed
 
   local o = { buffer = buf, nowait = true, silent = true }
   local function cur() return actions[api.nvim_win_get_cursor(win)[1]] end
@@ -716,24 +781,18 @@ function M.show_changes(cwd)
       elseif l:match('^%-') then dels = dels + 1 end
     end
 
-    local w = math.floor(vim.o.columns * 0.8)
-    local h = math.floor(vim.o.lines * 0.8)
-    local dwin = api.nvim_open_win(dbuf, true, {
-      relative = 'editor', style = 'minimal', border = 'rounded',
-      title = { { '  ' .. a.path .. '  ', 'CSTreeDir' },
-                { '+' .. adds .. ' ', 'diffAdded' },
-                { '−' .. dels .. ' ',  'diffRemoved' } },
-      title_pos = 'center',
-      footer = { { ' ]c/[c hunk  ', 'Comment' }, { 'q close ', 'Comment' } },
-      footer_pos = 'right',
-      width = w, height = h,
-      row = math.floor((vim.o.lines - h) / 2),
-      col = math.floor((vim.o.columns - w) / 2),
+    local ui = require('workspace.ui')
+    local dwin = ui.float(dbuf, {
+      width = math.floor(vim.o.columns * 0.8), height = math.floor(vim.o.lines * 0.8),
+      hints = { { ']c/[c', 'hunk' }, { 'q', 'close' } },
     })
-    vim.wo[dwin].wrap = false
+    local title = ui.title(a.path, nil, ui.icon.diff)
+    table.insert(title, #title, { '  +' .. adds, 'CSUiTitleOk' })
+    table.insert(title, #title, { ' −' .. dels, 'CSUiTitleErr' })
+    api.nvim_win_set_config(dwin, { title = title, title_pos = 'left' })
+    ui.panel(dbuf, 'Diff', a.path)
     vim.wo[dwin].cursorline = true
     vim.wo[dwin].signcolumn = 'yes:1'   -- 'minimal' style hides it; re-enable for the markers
-    vim.wo[dwin].winhighlight = 'FloatBorder:CSGit,FloatTitle:CSTreeDir'
 
     -- Gutter markers + intra-line (word-level) emphasis: highlight only the
     -- bytes that actually changed between a removed line and its paired added
